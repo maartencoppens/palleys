@@ -58,6 +58,7 @@ type CollectibleRow = {
   translations: Prisma.JsonValue;
   priceCents: number;
   imageKey: string | null;
+  productionImageKey: string | null;
   soldOut: boolean;
   stock: number | null;
 };
@@ -68,6 +69,7 @@ const toView = (row: CollectibleRow, locale: Locale): CollectibleView => ({
   ...localizedTexts(row, locale),
   priceCents: row.priceCents,
   imageUrl: collectibleImageUrl(row.imageKey),
+  productionImageUrl: collectibleImageUrl(row.productionImageKey),
   soldOut: row.soldOut,
   stock: row.stock,
 });
@@ -119,6 +121,7 @@ export async function listCollectiblesForAdmin(): Promise<AdminCollectible[]> {
     translations: parseTranslations(row.translations),
     missingTranslations: missingTranslations({ ...row, translations: parseTranslations(row.translations) }),
     imageKey: row.imageKey,
+    productionImageKey: row.productionImageKey,
     published: row.published,
     sortOrder: row.sortOrder,
     archivedAt: row.archivedAt?.toISOString() ?? null,
@@ -177,7 +180,14 @@ export async function createCollectible(input: CollectibleInput, adminName: stri
   await assertModelUploaded(modelKey);
   const slug = await uniqueSlug(input.name);
   const row = await prisma.collectible.create({
-    data: { ...input, modelKey, modelFileName: modelKey ? (input.modelFileName ?? null) : null, slug, updatedBy: adminName },
+    data: {
+      ...input,
+      productionImageKey: input.productionImageKey ?? null,
+      modelKey,
+      modelFileName: modelKey ? (input.modelFileName ?? null) : null,
+      slug,
+      updatedBy: adminName,
+    },
     select: { id: true },
   });
   if (modelKey) await recordModelVersion(row.id, modelKey, input.modelFileName ?? null, adminName);
@@ -189,7 +199,10 @@ export async function createCollectible(input: CollectibleInput, adminName: stri
  * model among its versions, apart from this form. A replaced model stays as a version, nothing is deleted.
  */
 export async function updateCollectible(id: string, input: CollectibleInput, adminName: string) {
-  const current = await prisma.collectible.findUnique({ where: { id }, select: { imageKey: true, modelKey: true } });
+  const current = await prisma.collectible.findUnique({
+    where: { id },
+    select: { imageKey: true, productionImageKey: true, modelKey: true },
+  });
   if (!current) throw new CollectibleNotFoundError(id);
   const { modelKey, modelFileName, ...rest } = input;
   if (modelKey !== undefined) await assertModelUploaded(modelKey, current.modelKey);
@@ -199,6 +212,9 @@ export async function updateCollectible(id: string, input: CollectibleInput, adm
   });
   if (modelKey && modelKey !== current.modelKey) await recordModelVersion(id, modelKey, modelFileName ?? null, adminName);
   if (current.imageKey && current.imageKey !== input.imageKey) await deleteImage(current.imageKey);
+  // undefined = the production photo stays as it is.
+  const productionImageChanged = input.productionImageKey !== undefined && current.productionImageKey !== input.productionImageKey;
+  if (current.productionImageKey && productionImageChanged) await deleteImage(current.productionImageKey);
   return { id };
 }
 
@@ -222,7 +238,7 @@ export class CollectibleDeleteError extends Error {}
 export async function deleteCollectiblePermanently(id: string) {
   const collectible = await prisma.collectible.findUnique({
     where: { id },
-    select: { archivedAt: true, imageKey: true, models: { select: { key: true } }, modelKey: true },
+    select: { archivedAt: true, imageKey: true, productionImageKey: true, models: { select: { key: true } }, modelKey: true },
   });
   if (!collectible) throw new CollectibleNotFoundError(id);
   if (!collectible.archivedAt) throw new CollectibleDeleteError("Verwijder hem eerst van de website; daarna kan hij definitief weg");
@@ -238,7 +254,12 @@ export async function deleteCollectiblePermanently(id: string) {
     prisma.orderItem.updateMany({ where: { collectibleId: id }, data: { collectibleId: null } }),
     prisma.collectible.delete({ where: { id } }),
   ]);
-  const keys = new Set([collectible.imageKey, collectible.modelKey, ...collectible.models.map((model) => model.key)]);
+  const keys = new Set([
+    collectible.imageKey,
+    collectible.productionImageKey,
+    collectible.modelKey,
+    ...collectible.models.map((model) => model.key),
+  ]);
   await Promise.all([...keys].flatMap((key) => (key ? deleteImage(key) : [])));
   return { id };
 }

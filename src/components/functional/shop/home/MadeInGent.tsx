@@ -25,7 +25,7 @@ function ArrowRight() {
 }
 
 /*
- * One line icon per step, the same artwork as public/images/about/{camera,printer,user,box}.svg but drawn with
+ * One line icon per step, the same artwork as public/images/about/{camera,user,printer,box}.svg in step order, but drawn with
  * currentColor so it can be green on the light blobs. Each keeps its own viewBox.
  */
 const stepIcons = [
@@ -37,18 +37,18 @@ const stepIcons = [
     ],
   },
   {
+    viewBox: "0 0 52.5 58.5",
+    paths: [
+      "M26.2 32.2C34.5 32.2 41.2 25.5 41.2 17.2C41.2 9 34.5 2.2 26.2 2.2C18 2.2 11.2 9 11.2 17.2C11.2 25.5 18 32.2 26.2 32.2Z",
+      "M50.2 56.2C50.2 49.9 47.7 43.8 43.2 39.3C38.7 34.8 32.6 32.2 26.2 32.2C19.9 32.2 13.8 34.8 9.3 39.3C4.8 43.8 2.2 49.9 2.2 56.2",
+    ],
+  },
+  {
     viewBox: "0 0 47.7 47.7",
     paths: [
       "M10.8 17.3V2.2H36.8V17.3",
       "M10.8 36.8H6.5C5.4 36.8 4.2 36.4 3.4 35.6C2.6 34.8 2.2 33.6 2.2 32.5V21.7C2.2 20.5 2.6 19.4 3.4 18.6C4.2 17.8 5.4 17.3 6.5 17.3H41.2C42.3 17.3 43.4 17.8 44.2 18.6C45 19.4 45.5 20.5 45.5 21.7V32.5C45.5 33.6 45 34.8 44.2 35.6C43.4 36.4 42.3 36.8 41.2 36.8H36.8",
       "M36.8 28.2H10.8V45.5H36.8V28.2Z",
-    ],
-  },
-  {
-    viewBox: "0 0 52.5 58.5",
-    paths: [
-      "M26.2 32.2C34.5 32.2 41.2 25.5 41.2 17.2C41.2 9 34.5 2.2 26.2 2.2C18 2.2 11.2 9 11.2 17.2C11.2 25.5 18 32.2 26.2 32.2Z",
-      "M50.2 56.2C50.2 49.9 47.7 43.8 43.2 39.3C38.7 34.8 32.6 32.2 26.2 32.2C19.9 32.2 13.8 34.8 9.3 39.3C4.8 43.8 2.2 49.9 2.2 56.2",
     ],
   },
   {

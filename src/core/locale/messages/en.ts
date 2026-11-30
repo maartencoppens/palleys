@@ -177,6 +177,8 @@ export const en: Messages = {
     shop: "Shop",
     soldOut: "Sold out",
     imageAlt: "{name} keychain",
+    productionImageAlt: "{name}: a real printed copy",
+    showProductionImage: "Show the real printed {name}",
     availability: {
       label: "Made to order",
       explanation: "Delivered within 2-3 weeks",
@@ -191,8 +193,8 @@ export const en: Messages = {
     text: "Every Palley begins as a photo and ends up on someone’s keys. In between: our student team from Ghent.",
     steps: [
       { title: "Made from your photo", text: "Spots, colours, that one floppy ear: not a standard model, but your pet." },
-      { title: "Printed in full colour", text: "The colours are in the resin print itself. No paint, no wrong shades." },
       { title: "Checked by humans", text: "AI builds the 3D model, we check every step. Something off? We start over." },
+      { title: "Printed in full colour", text: "The colours are in the resin print itself. No paint, no wrong shades." },
       { title: "Finished by hand", text: "Chain attached, final check and carefully packed." },
     ],
     link: "Read our story",

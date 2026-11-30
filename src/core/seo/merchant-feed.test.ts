@@ -10,6 +10,7 @@ const collectible = (overrides: Partial<CollectibleView> = {}): CollectibleView 
   tag: null,
   priceCents: 2399,
   imageUrl: "/api/collectibles/images/milo.webp",
+  productionImageUrl: null,
   soldOut: false,
   stock: null,
   ...overrides,

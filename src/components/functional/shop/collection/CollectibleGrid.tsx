@@ -11,6 +11,7 @@ export async function CollectibleCard({ collectible }: { collectible: Collectibl
       name={collectible.name}
       price={collectible.priceCents / 100}
       image={collectible.imageUrl!}
+      productionImage={collectible.productionImageUrl}
       tag={collectible.soldOut ? m.soldOut : (collectible.tag ?? undefined)}
       soldOut={collectible.soldOut}
       stock={collectible.stock}

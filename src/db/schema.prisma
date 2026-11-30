@@ -271,6 +271,8 @@ model Collectible {
   translations    Json        @default("{}")
   priceCents      Int // incl. btw
   imageKey        String? // R2-key onder collectibles/, publiek via /api/collectibles/images
+  // Foto van een echt geprint exemplaar (productiebeeldje): verschijnt bij hover op de kaart. Zelfde opslag als imageKey.
+  productionImageKey String?
   // Het vaste 3D-model: de printklare zip (OBJ + MTL + PNG), zoals die uit Blender. Een bestelling gebruikt altijd dit
   // model (via OrderItem.collectibleId), er wordt nooit een nieuw gegenereerd.
   modelKey        String? // R2-key onder collectibles/models/, privé

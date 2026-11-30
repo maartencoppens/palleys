@@ -41,7 +41,6 @@ export function CollectibleForm({
   nextSortOrder?: number;
 }) {
   const router = useRouter();
-  const inputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(collectible?.name ?? "");
   const [description, setDescription] = useState(collectible?.description ?? "");
   const [tag, setTag] = useState(collectible?.tag ?? "");
@@ -53,30 +52,21 @@ export function CollectibleForm({
   const [soldOut, setSoldOut] = useState(collectible?.soldOut ?? false);
   // Empty = the stock isn't counted (printed to order).
   const [stock, setStock] = useState(collectible?.stock === null || collectible?.stock === undefined ? "" : String(collectible.stock));
-  const [image, setImage] = useState({ key: collectible?.imageKey ?? null, url: collectible?.imageUrl ?? null });
+  const [image, setImage] = useState<StoredImage>({ key: collectible?.imageKey ?? null, url: collectible?.imageUrl ?? null });
+  // Photo of a real printed copy: the shop card shows it on hover (a tap on phones).
+  const [productionImage, setProductionImage] = useState<StoredImage>({
+    key: collectible?.productionImageKey ?? null,
+    url: collectible?.productionImageUrl ?? null,
+  });
   const [model, setModel] = useState({ key: collectible?.modelKey ?? null, fileName: collectible?.modelFileName ?? null });
   const modelInputRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
+  // Photo uploads still running; saving waits for them.
+  const [photoUploads, setPhotoUploads] = useState(0);
   const [modelBusy, setModelBusy] = useState<"upload" | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    if (file.size > MAX_UPLOAD_BYTES) return setError("Deze foto is groter dan 10 MB.");
-    setUploading(true);
-    setError(null);
-    try {
-      const uploaded = await uploadCollectibleImage(file);
-      setImage({ key: uploaded.imageKey, url: uploaded.imageUrl });
-    } catch (e) {
-      setError(getApiErrorMessage(e, "Uploaden mislukt"));
-    } finally {
-      setUploading(false);
-    }
-  }
+  const trackUpload = (busy: boolean) => setPhotoUploads((count) => Math.max(0, count + (busy ? 1 : -1)));
 
   async function handleModel(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -125,6 +115,7 @@ export function CollectibleForm({
       tag: tag.trim() || null,
       priceCents,
       imageKey: image.key,
+      productionImageKey: productionImage.key,
       // Editing: the model is picked among its versions above the form, never overwritten from here.
       ...(!collectible && { modelKey: model.key, modelFileName: model.key ? model.fileName : null }),
       animalCode: animalCode || null,
@@ -238,27 +229,20 @@ export function CollectibleForm({
       ))}
 
       <SettingsCard title="Foto" intro="JPG, PNG of WebP, maximaal 10 MB. Liefst op een transparante of effen achtergrond.">
-        <div className="flex flex-wrap items-center gap-5">
-          <div className="relative grid size-32 place-items-center overflow-hidden rounded-2xl bg-light-green text-xs text-text-muted">
-            {image.url ? <Image src={image.url} alt="" fill sizes="128px" className="object-contain p-2" /> : "Nog geen foto"}
-          </div>
-          <Button
-            type="button"
-            variant="secondary"
-            loading={uploading}
-            loadingText="Uploaden…"
-            onClick={() => inputRef.current?.click()}
-          >
-            {image.key ? "Foto vervangen" : "Foto kiezen"}
-          </Button>
-          <input
-            ref={inputRef}
-            type="file"
-            accept={ALLOWED_IMAGE_TYPES.join(",")}
-            onChange={handleFile}
-            className="hidden"
-          />
-        </div>
+        <CollectibleImageField image={image} onChange={setImage} onError={setError} onBusyChange={trackUpload} />
+      </SettingsCard>
+
+      <SettingsCard
+        title="Foto productiebeeldje"
+        intro="Optioneel: een foto van een echt geprint exemplaar. Op de website verschijnt hij als je over de kaart hovert; op gsm tikt de klant op het camera-icoon. JPG, PNG of WebP, maximaal 10 MB."
+      >
+        <CollectibleImageField
+          image={productionImage}
+          onChange={setProductionImage}
+          onError={setError}
+          onBusyChange={trackUpload}
+          removable
+        />
       </SettingsCard>
 
       {!collectible && (
@@ -358,7 +342,7 @@ export function CollectibleForm({
         saving={saving}
         message={null}
         error={error}
-        disabled={uploading || modelBusy === "upload"}
+        disabled={photoUploads > 0 || modelBusy === "upload"}
         label={collectible ? "Opslaan" : "Collectible toevoegen"}
       />
     </form>
@@ -455,5 +439,64 @@ function TranslationCard({
         </div>
       </div>
     </SettingsCard>
+  );
+}
+
+type StoredImage = { key: string | null; url: string | null };
+
+/**
+ * One photo of the collectible: preview, upload (resized to WebP on the server) and, when `removable`, a way to go
+ * back to none. The old file is only deleted from R2 once the form is saved (core/modules/collectibles/service.ts).
+ */
+function CollectibleImageField({
+  image,
+  onChange,
+  onError,
+  onBusyChange,
+  removable = false,
+}: {
+  image: StoredImage;
+  onChange: (image: StoredImage) => void;
+  onError: (message: string | null) => void;
+  onBusyChange: (busy: boolean) => void;
+  removable?: boolean;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  async function handleFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (file.size > MAX_UPLOAD_BYTES) return onError("Deze foto is groter dan 10 MB.");
+    setUploading(true);
+    onBusyChange(true);
+    onError(null);
+    try {
+      const uploaded = await uploadCollectibleImage(file);
+      onChange({ key: uploaded.imageKey, url: uploaded.imageUrl });
+    } catch (e) {
+      onError(getApiErrorMessage(e, "Uploaden mislukt"));
+    } finally {
+      setUploading(false);
+      onBusyChange(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-5">
+      <div className="relative grid size-32 place-items-center overflow-hidden rounded-2xl bg-light-green text-xs text-text-muted">
+        {image.url ? <Image src={image.url} alt="" fill sizes="128px" className="object-contain p-2" /> : "Nog geen foto"}
+      </div>
+      <Button type="button" variant="secondary" loading={uploading} loadingText="Uploaden…" onClick={() => inputRef.current?.click()}>
+        {image.key ? "Foto vervangen" : "Foto kiezen"}
+      </Button>
+      {removable && image.key && !uploading && (
+        <Button type="button" variant="secondary" onClick={() => onChange({ key: null, url: null })}>
+          Foto verwijderen
+        </Button>
+      )}
+      <input ref={inputRef} type="file" accept={ALLOWED_IMAGE_TYPES.join(",")} onChange={handleFile} className="hidden" />
+    </div>
   );
 }

@@ -26,6 +26,8 @@ export const collectibleInputSchema = z
     tag: optionalText(COLLECTIBLE_LIMITS.tag),
     priceCents: z.number().int().min(100).max(MAX_PRODUCT_PRICE_CENTS),
     imageKey: z.string().refine(isCollectibleImageKey).nullable(),
+    // Photo of a real printed copy, shown on hover. Left out = stays as it is.
+    productionImageKey: z.string().refine(isCollectibleImageKey).nullable().optional(),
     // Left out = the model stays as it is (the edit page picks it among the versions).
     modelKey: z.string().refine(isCollectibleModelKey).nullable().optional(),
     modelFileName: z.string().trim().max(200).nullable().optional(),
@@ -61,6 +63,8 @@ export type CollectibleView = {
   tag: string | null;
   priceCents: number;
   imageUrl: string | null;
+  /** Photo of a real printed copy (productiebeeldje), shown on hover / tap; null when there is none. */
+  productionImageUrl: string | null;
   soldOut: boolean;
   /** Finished copies ready to send; null when the stock isn't counted. */
   stock: number | null;
@@ -79,6 +83,7 @@ export type AdminCollectible = CollectibleView & {
   /** Texts still missing in another language, as "en.name". */
   missingTranslations: string[];
   imageKey: string | null;
+  productionImageKey: string | null;
   published: boolean;
   sortOrder: number;
   archivedAt: string | null;

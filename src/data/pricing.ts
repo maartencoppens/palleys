@@ -19,6 +19,7 @@ export const UNIT_PRICE_CENTS: Record<ProductType, Record<KeychainSize, number>>
 // Highest price an admin can enter for one product, as a guard against typos (€ 500,00).
 export const MAX_PRODUCT_PRICE_CENTS = 50_000;
 
-// Most copies of one Palley per order line, and most lines per order (one line per pet).
-export const MAX_LINE_QUANTITY = 10;
-export const MAX_ORDER_LINES = 10;
+// No limit on how many Palleys a customer orders: the cart and checkout show none. These are only technical guards
+// against nonsense input (a typed 2^31 would overflow the Int columns and the order total), far above any real order.
+export const MAX_LINE_QUANTITY = 9_999;
+export const MAX_ORDER_LINES = 500;

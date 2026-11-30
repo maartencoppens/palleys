@@ -411,7 +411,6 @@ export function ManualOrderForm({ catalog, collectibles, deliveryOptions, paymen
                       id={`quantity-${index}`}
                       type="number"
                       min={1}
-                      max={MAX_LINE_QUANTITY}
                       value={line.quantity}
                       onChange={(e) =>
                         updateLine(line.key, {

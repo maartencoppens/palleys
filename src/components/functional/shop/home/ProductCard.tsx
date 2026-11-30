@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Button from "@/components/design/Button";
+import SwapImage from "@/components/design/SwapImage";
 import { Link } from "@/core/locale/client";
 import Availability from "@/components/functional/shop/collection/Availability";
 import { fill } from "@/core/locale/fill";
@@ -13,6 +14,8 @@ export type Product = {
   /** Price in euros, formatted on render, e.g. 25.95 → "€ 25,95". */
   price: number;
   image: string;
+  /** Photo of a real printed copy, shown on hover (a tap on touch screens). */
+  productionImage?: string | null;
   tag?: string;
   soldOut?: boolean;
   /** Finished copies on the shelf; null = printed to order. */
@@ -31,6 +34,7 @@ export default async function ProductCard({
   name,
   price,
   image,
+  productionImage = null,
   tag,
   soldOut = false,
   stock = null,
@@ -62,11 +66,13 @@ export default async function ProductCard({
         )}
 
         <div className="relative w-full flex-1">
-          <Image
+          <SwapImage
             className="object-contain"
             src={image}
             alt={fill(m.imageAlt, { name })}
-            fill
+            swapSrc={productionImage}
+            swapAlt={fill(m.productionImageAlt, { name })}
+            toggleLabel={fill(m.showProductionImage, { name })}
             sizes="289px"
           />
         </div>

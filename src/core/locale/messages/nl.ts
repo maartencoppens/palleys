@@ -198,6 +198,8 @@ export const nl = {
     shop: "Shop",
     soldOut: "Uitverkocht",
     imageAlt: "{name} sleutelhanger",
+    productionImageAlt: "{name}: een echt geprint exemplaar",
+    showProductionImage: "Toon het echte beeldje van {name}",
     availability: {
       label: "Op bestelling",
       explanation: "Geleverd binnen 2-3 weken",
@@ -216,12 +218,12 @@ export const nl = {
         text: "Vlekjes, kleuren, dat ene flapoortje: geen standaardmodel, maar jouw huisdier.",
       },
       {
-        title: "In volle kleur geprint",
-        text: "De kleuren zitten in de resinprint zelf. Geen verf, geen foute tinten.",
-      },
-      {
         title: "Door mensen gecontroleerd",
         text: "AI maakt het 3D-model, wij keuren elke stap. Klopt iets niet? Dan opnieuw.",
+      },
+      {
+        title: "In volle kleur geprint",
+        text: "De kleuren zitten in de resinprint zelf. Geen verf, geen foute tinten.",
       },
       {
         title: "Met de hand afgewerkt",
