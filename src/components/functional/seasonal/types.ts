@@ -16,6 +16,8 @@ export type SeasonSlot =
   | "heroAfterText"
   /** A section of its own right after the hero (homepage). */
   | "afterHero"
+  /** Over the homepage reviews section (absolute, fills it, behind the content): top and bottom decoration. */
+  | "reviewsDecor"
   /** On the number badge of a HowItWorks step (inside the 270px artwork box). */
   | "stepBadge"
   /** Under the HowItWorks steps. */

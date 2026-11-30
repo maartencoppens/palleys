@@ -13,6 +13,7 @@ import Hero from "@/components/functional/shop/home/Hero";
 import HowItWorks from "@/components/functional/shop/home/HowItWorks";
 import MadeInGent from "@/components/functional/shop/home/MadeInGent";
 import WhyPalleys from "@/components/functional/shop/home/WhyPalleys";
+import ReviewsSection from "@/components/functional/shop/reviews/ReviewsSection";
 import Footer from "@/components/functional/shop/layout/Footer";
 import SiteAnimations from "@/components/functional/SiteAnimations";
 import Seasonal from "@/components/functional/seasonal/Seasonal";
@@ -42,6 +43,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       <main>
         <Hero />
         <Seasonal slot="afterHero" />
+        <ReviewsSection />
         <HowItWorks />
         <FeaturedProducts />
         <MadeInGent />

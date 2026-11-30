@@ -25,6 +25,7 @@ const GROUPS = [
     links: [
       { href: "/admin/settings", label: "Instellingen" },
       { href: "/admin/mailing", label: "Mailinglijst" },
+      { href: "/admin/customer-reviews", label: "Klantreviews" },
     ],
   },
 ];

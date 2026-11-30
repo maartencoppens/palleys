@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { postOrderStatus } from "@/core/modules/orders/api";
 import { downloadBatchBpost, postPickupUpdate, postReadyForPickup } from "@/core/modules/batches/api";
+import { putDeliveredOn } from "@/core/modules/returns/api";
 import type { BpostProblemView } from "@/core/modules/batches/types";
 import { getApiErrorMessage } from "@/core/networking/api";
 import Button from "@/components/design/Button";
@@ -57,6 +58,41 @@ export function FinishOrderForm({ orderId, deliveryType, disabled }: { orderId: 
         </Button>
       </div>
       {disabled && <p className="text-xs text-text-muted">Vink eerst alle items af.</p>}
+      <Problem error={error} />
+    </div>
+  );
+}
+
+/** Today in Brussels, as YYYY-MM-DD (the day the withdrawal period starts from). */
+const todayInBrussels = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(new Date());
+
+/**
+ * The parcel arrived at the customer: today becomes its delivery day (start of the withdrawal period) and the customer
+ * gets the review mail, once. Another day can still be set on the order page.
+ */
+export function ArrivedButton({ orderId }: { orderId: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function mark() {
+    setBusy(true);
+    setError(null);
+    try {
+      await putDeliveredOn(orderId, todayInBrussels());
+      router.refresh();
+    } catch (e) {
+      setError(getApiErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <Button variant="secondary" loading={busy} onClick={mark}>
+        Markeer als toegekomen
+      </Button>
       <Problem error={error} />
     </div>
   );

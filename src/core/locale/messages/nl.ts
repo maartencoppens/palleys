@@ -62,6 +62,10 @@ export const nl = {
       title: "Retourneren | Palleys",
       description: "Een bestelling annuleren, herroepen of een probleem melden: zo regel je het online bij Palleys.",
     },
+    review: {
+      title: "Je review | Palleys",
+      description: "Vertel ons hoe je Palley bevalt.",
+    },
     returnPolicy: {
       title: "Retour- en terugbetalingsbeleid | Palleys",
       description: "Wanneer je een Palley kunt terugsturen of annuleren, hoe de terugbetaling verloopt en wat er geldt voor een Palley op maat.",
@@ -142,6 +146,7 @@ export const nl = {
     privacy: "Privacy",
     terms: "Algemene voorwaarden",
     returns: "Retourneren",
+    reviews: "Schrijf een review",
     shipping: "Verzending",
     contactDetails: "Contactgegevens",
   },
@@ -154,18 +159,18 @@ export const nl = {
     flow: {
       label: "Van foto tot Palley",
       step: "Stap {current} van {total}",
-      goTo: "Toon stap {number}: {title}",
-      steps: [
-        { title: "Jouw foto", alt: "Foto van een zwart-witte kat in het gras" },
-        {
-          title: "AI-pose",
-          alt: "Door AI gemaakte liggende pose van dezelfde kat",
-        },
-        { title: "3D-model", alt: "3D-model van de kat, klaar om te printen" },
-        {
-          title: "Je Palley",
-          alt: "De afgewerkte Palley: de kat als sleutelhanger",
-        },
+      goTo: "Toon huisdier {number}",
+      // One title per photo of a pet: first the photo, then the Palley.
+      steps: [{ title: "Jouw foto" }, { title: "Je Palley" }],
+      // In the order of data/hero.ts.
+      pets: [
+        { photoAlt: "Foto van een bruin-zwart hondje met lange vacht", palleyAlt: "Zijn Palley: hetzelfde hondje als liggend beeldje, in kleur geprint" },
+        { photoAlt: "Foto van een rosse kat op een deken", palleyAlt: "Haar Palley: dezelfde rosse kat als liggend beeldje" },
+        { photoAlt: "Foto van een cyperse kat op een tafel", palleyAlt: "Haar Palley: dezelfde cyperse kat, opgerold als beeldje" },
+        { photoAlt: "Foto van een rossig hondje met lange oren in het gras", palleyAlt: "Zijn Palley: hetzelfde hondje als liggend beeldje" },
+        { photoAlt: "Foto van een bruine hond met krullende oren", palleyAlt: "Zijn Palley: dezelfde bruine hond, liggend, in kleur geprint" },
+        { photoAlt: "Foto van een bruine hond met tuig op het strand", palleyAlt: "Zijn Palley: dezelfde hond als liggend beeldje" },
+        { photoAlt: "Foto van een wit-grijze langharige kat op bed", palleyAlt: "Haar Palley: dezelfde wit-grijze kat als liggend beeldje" },
       ],
     },
   },
@@ -937,6 +942,77 @@ export const nl = {
   },
 
   // LEGAL-REVIEW: wording of the withdrawal exception, the right of withdrawal, the legal guarantee and the VAT exemption.
+  // LEGAL-REVIEW: the review policy (Omnibus, WER art. VI.100/VI.105) is reviews.policy, shown under the reviews. It
+  // must match how core/modules/reviews really works: one invitation per order, moderation before publishing, refusals
+  // only for the reasons in data/reviews.ts.
+  reviews: {
+    tag: "Reviews",
+    title: "Wat klanten zeggen",
+    average: "{rating} op 5",
+    count: "op basis van {count} reviews",
+    countOne: "op basis van 1 review",
+    starsLabel: "{rating} van 5 sterren",
+    verified: "Geverifieerde koper",
+    reply: "Reactie van Palleys",
+    write: "Schrijf een review",
+    policy: {
+      title: "Over deze reviews",
+      items: [
+        "Alleen klanten die bij ons kochten, kunnen een review schrijven, via een persoonlijke link naar het e-mailadres van hun bestelling. We mailen die link zodra de bestelling geleverd of afgegeven is; je kan hem ook zelf aanvragen met je bestelnummer en e-mailadres.",
+        "Elke klant krijgt die vraag, ook wie niet tevreden was. We geven geen korting, cadeau of iets anders in ruil voor een review.",
+        "We lezen elke review voor hij online komt. Ook kritische reviews publiceren we. We weigeren alleen reviews die beledigend zijn, persoonsgegevens bevatten, niet over de bestelling of Palleys gaan, of spam zijn.",
+        "Op de site tonen we de score, de tekst en de naam die de klant zelf koos, nieuwste eerst. Het gemiddelde rekent alle gepubliceerde reviews mee.",
+      ],
+    },
+    page: {
+      eyebrow: "Je review",
+      title: "Hoe was het?",
+      intro: "Met een eerlijke review help je andere baasjes kiezen en ons beter worden.",
+    },
+    lookup: {
+      title: "Schrijf een review",
+      intro: "Vul je bestelnummer en je e-mailadres in. We mailen je dan een persoonlijke link, zodat alleen echte klanten een review kunnen plaatsen.",
+      expired: "Deze link werkt niet (meer). Vraag hieronder een nieuwe aan.",
+      orderNumber: "Bestelnummer",
+      orderNumberHint: "Staat in je bevestigingsmail, bijvoorbeeld PLY1042.",
+      email: "E-mailadres",
+      emailHint: "Het adres waarmee je bestelde.",
+      submit: "Stuur me de link",
+      sending: "Versturen…",
+      sent: "Klopt dit en is je bestelling bij jou, dan sturen we je binnen enkele minuten een link.",
+      sentHint: "Niets ontvangen? Kijk in je spam. Per bestelling kan je één review schrijven.",
+      again: "Opnieuw proberen",
+      errors: {
+        orderNumber: "Vul je bestelnummer in zoals in je bevestigingsmail, bijvoorbeeld PLY1042.",
+        email: "Dat e-mailadres lijkt niet te kloppen.",
+        rateLimited: "Even te veel pogingen. Probeer het over een paar minuten opnieuw.",
+        generic: "Er ging iets mis. Probeer het later opnieuw.",
+      },
+    },
+    form: {
+      loading: "Je review openen…",
+      alreadyTitle: "Bedankt, je review is al binnen",
+      alreadyText: "Per bestelling kan je één review schrijven.",
+      title: "Hoe bevalt je Palley, {name}?",
+      intro: "Je beoordeelt bestelling {number}.",
+      ratingLabel: "Je score",
+      star: "{count} van 5 sterren",
+      ratingRequired: "Kies een score van 1 tot 5 sterren.",
+      bodyLabel: "Je ervaring",
+      bodyHint: "Minstens {min} tekens. Vertel gerust wat goed was en wat beter kan.",
+      bodyTooShort: "Schrijf minstens {min} tekens.",
+      nameLabel: "Naam bij je review",
+      nameHint: "Zo verschijnt je naam op onze website.",
+      nameRequired: "Vul een naam in.",
+      notice: "We lezen elke review voor hij online komt. Ook kritische reviews publiceren we, tenzij ze ons reviewbeleid schenden.",
+      submit: "Review versturen",
+      submitting: "Versturen…",
+      error: "Versturen lukte niet. Probeer het later opnieuw.",
+      doneTitle: "Bedankt, {name}!",
+      doneText: "We lezen je review en zetten hem zo snel mogelijk online.",
+    },
+  },
+
   email: {
     subject: "Bedankt voor je bestelling {number}",
     title: "Bedankt, {name}!",
@@ -970,6 +1046,15 @@ export const nl = {
   },
 
   // DRAFT: to be reviewed. Sent from the backoffice (Productie) for orders picked up on campus.
+  reviewEmail: {
+    subject: "Hoe bevalt je Palley? (bestelling {number})",
+    title: "Hoe bevalt je Palley, {name}?",
+    text: "Je bestelling {number} is bij jou. We zijn benieuwd wat je ervan vindt! Met een korte review help je andere baasjes kiezen en ons beter worden. Ook als iets niet goed was, horen we het graag.",
+    button: "Schrijf een review",
+    valid: "De link werkt {days} dagen. We vragen het je maar één keer.",
+    footer: "Liever iets persoonlijk kwijt? Antwoord gewoon op deze mail.",
+  },
+
   pickupEmail: {
     location: "campus Kantienberg van Arteveldehogeschool in Gent",
     readySubject: "Je bestelling {number} ligt klaar om af te halen",

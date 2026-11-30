@@ -10,6 +10,8 @@ process.env.ADMIN_EMAILS = "admin@palleys.test";
 
 const auth = vi.hoisted(() => ({ session: null as null | { user: { name: string; email: string } } }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+// The GET route waits for a request (connection()), which only exists inside Next: here it's called directly.
+vi.mock("next/server", async (importOriginal) => ({ ...(await importOriginal<typeof import("next/server")>()), connection: async () => {} }));
 vi.mock("@/core/modules/auth/auth", () => ({ auth: { api: { getSession: async () => auth.session } } }));
 
 const stripeMock = vi.hoisted(() => ({

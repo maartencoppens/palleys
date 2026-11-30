@@ -25,6 +25,7 @@ import { nextOrderNumber, OrderNotFoundError } from "./service";
 import { canCheckInInBatch } from "@/core/modules/batches/status";
 import type { ManualOrderInput, ManualOrderResult, OrderStatusActionInput } from "./types";
 import { titleWithAddons } from "@/core/modules/addons/utils";
+import { requestReviewForOrder } from "@/core/modules/reviews/service";
 
 /*
  * What only the backoffice does with orders: adding one by hand, ticking off items, moving an order along. An added
@@ -291,6 +292,9 @@ export async function updateOrderStatus(orderId: string, input: OrderStatusActio
       where: { orderId },
       data: { shippedAt: new Date(), trackingCode: input.trackingCode },
     });
+    // Picked up or handed over: it's with the customer now, so they get the review mail (once; a parcel waits until
+    // it's marked as arrived).
+    await requestReviewForOrder(orderId, "handed_over");
   }
   return { orderId, status: input.status };
 }

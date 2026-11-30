@@ -55,6 +55,8 @@ export type BatchOrderView = {
   deliveryLabel: string | null;
   group: "deliver" | "pickup" | "other";
   shippedAt: string | null;
+  /** The parcel arrived (marked by the team); starts the review mail. */
+  deliveredAt: string | null;
   trackingCode: string | null;
   readyForPickupAt: string | null;
   lastPickupUpdateAt: string | null;
@@ -102,6 +104,7 @@ export type FinishedOrderView = {
   batchRef: string | null;
   deliveryType: string | null;
   shippedAt: string | null;
+  deliveredAt: string | null;
   trackingCode: string | null;
   trackingUrl: string | null;
   readyForPickupAt: string | null;

@@ -59,6 +59,10 @@ export const en: Messages = {
       title: "Returns | Palleys",
       description: "Cancel an order, withdraw or report a problem: this is how you arrange it online with Palleys.",
     },
+    review: {
+      title: "Your review | Palleys",
+      description: "Tell us how you like your Palley.",
+    },
     returnPolicy: {
       title: "Return and refund policy | Palleys",
       description: "When you can return or cancel a Palley, how refunds work and what applies to a custom Palley.",
@@ -136,6 +140,7 @@ export const en: Messages = {
     privacy: "Privacy",
     terms: "Terms and conditions",
     returns: "Returns",
+    reviews: "Write a review",
     shipping: "Shipping",
     contactDetails: "Contact details",
   },
@@ -148,12 +153,16 @@ export const en: Messages = {
     flow: {
       label: "From photo to Palley",
       step: "Step {current} of {total}",
-      goTo: "Show step {number}: {title}",
-      steps: [
-        { title: "Your photo", alt: "Photo of a black-and-white cat in the grass" },
-        { title: "AI pose", alt: "AI-made lying pose of the same cat" },
-        { title: "3D model", alt: "3D model of the cat, ready to print" },
-        { title: "Your Palley", alt: "The finished Palley: the cat as a keychain" },
+      goTo: "Show pet {number}",
+      steps: [{ title: "Your photo" }, { title: "Your Palley" }],
+      pets: [
+        { photoAlt: "Photo of a small brown and black dog with long fur", palleyAlt: "Its Palley: the same dog as a lying figure, printed in colour" },
+        { photoAlt: "Photo of a ginger cat on a blanket", palleyAlt: "Its Palley: the same ginger cat as a lying figure" },
+        { photoAlt: "Photo of a tabby cat on a table", palleyAlt: "Its Palley: the same tabby cat, curled up as a figure" },
+        { photoAlt: "Photo of a small ginger dog with long ears in the grass", palleyAlt: "Its Palley: the same dog as a lying figure" },
+        { photoAlt: "Photo of a brown dog with curly ears", palleyAlt: "Its Palley: the same brown dog, lying down, printed in colour" },
+        { photoAlt: "Photo of a brown dog in a harness on the beach", palleyAlt: "Its Palley: the same dog as a lying figure" },
+        { photoAlt: "Photo of a white and grey long-haired cat on a bed", palleyAlt: "Its Palley: the same white and grey cat as a lying figure" },
       ],
     },
   },
@@ -774,6 +783,75 @@ export const en: Messages = {
     },
   },
 
+  // LEGAL-REVIEW: see nl.ts (reviews.policy).
+  reviews: {
+    tag: "Reviews",
+    title: "What customers say",
+    average: "{rating} out of 5",
+    count: "based on {count} reviews",
+    countOne: "based on 1 review",
+    starsLabel: "{rating} out of 5 stars",
+    verified: "Verified buyer",
+    reply: "Reply from Palleys",
+    write: "Write a review",
+    policy: {
+      title: "About these reviews",
+      items: [
+        "Only customers who bought from us can write a review, through a personal link sent to the e-mail address of their order. We send that link when the order has been delivered or handed over; you can also ask for it yourself with your order number and e-mail address.",
+        "Every customer gets that request, also those who weren’t happy. We give no discount, gift or anything else in return for a review.",
+        "We read every review before it goes online. Critical reviews are published too. We only refuse reviews that are offensive, contain personal data, aren’t about the order or Palleys, or are spam.",
+        "On the site we show the rating, the text and the name the customer chose, newest first. The average counts every published review.",
+      ],
+    },
+    page: {
+      eyebrow: "Your review",
+      title: "How was it?",
+      intro: "An honest review helps other pet lovers choose and helps us get better.",
+    },
+    lookup: {
+      title: "Write a review",
+      intro: "Fill in your order number and e-mail address. We’ll e-mail you a personal link, so only real customers can post a review.",
+      expired: "This link doesn’t work (anymore). Ask for a new one below.",
+      orderNumber: "Order number",
+      orderNumberHint: "It’s in your confirmation e-mail, for example PLY1042.",
+      email: "E-mail address",
+      emailHint: "The address you ordered with.",
+      submit: "Send me the link",
+      sending: "Sending…",
+      sent: "If this is right and your order has reached you, we’ll send you a link within a few minutes.",
+      sentHint: "Nothing received? Check your spam. You can write one review per order.",
+      again: "Try again",
+      errors: {
+        orderNumber: "Fill in your order number as in your confirmation e-mail, for example PLY1042.",
+        email: "That e-mail address doesn’t look right.",
+        rateLimited: "Too many attempts. Please try again in a few minutes.",
+        generic: "Something went wrong. Please try again later.",
+      },
+    },
+    form: {
+      loading: "Opening your review…",
+      alreadyTitle: "Thank you, we already have your review",
+      alreadyText: "You can write one review per order.",
+      title: "How do you like your Palley, {name}?",
+      intro: "You’re reviewing order {number}.",
+      ratingLabel: "Your rating",
+      star: "{count} out of 5 stars",
+      ratingRequired: "Choose a rating from 1 to 5 stars.",
+      bodyLabel: "Your experience",
+      bodyHint: "At least {min} characters. Feel free to say what was good and what could be better.",
+      bodyTooShort: "Write at least {min} characters.",
+      nameLabel: "Name on your review",
+      nameHint: "This is how your name appears on our website.",
+      nameRequired: "Fill in a name.",
+      notice: "We read every review before it goes online. Critical reviews are published too, unless they break our review policy.",
+      submit: "Send review",
+      submitting: "Sending…",
+      error: "Sending didn’t work. Please try again later.",
+      doneTitle: "Thank you, {name}!",
+      doneText: "We’ll read your review and put it online as soon as we can.",
+    },
+  },
+
   email: {
     subject: "Thank you for your order {number}",
     title: "Thank you, {name}!",
@@ -798,6 +876,15 @@ export const en: Messages = {
   },
 
   // DRAFT: to be reviewed. Sent from the backoffice (Productie) for orders picked up on campus.
+  reviewEmail: {
+    subject: "How do you like your Palley? (order {number})",
+    title: "How do you like your Palley, {name}?",
+    text: "Your order {number} has reached you. We’d love to know what you think! A short review helps other pet lovers choose and helps us get better. If something wasn’t right, we want to hear that too.",
+    button: "Write a review",
+    valid: "The link works for {days} days. We only ask once.",
+    footer: "Rather tell us something in person? Just reply to this e-mail.",
+  },
+
   pickupEmail: {
     location: "Artevelde University of Applied Sciences, campus Kantienberg in Ghent",
     readySubject: "Your order {number} is ready for pickup",

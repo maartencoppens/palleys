@@ -107,7 +107,16 @@ const ORDER_SELECT = {
   statusChanges: { where: { source: { startsWith: "admin:" }, note: { not: null } }, orderBy: { createdAt: "asc" }, select: { note: true, source: true, createdAt: true } },
   reprintOf: { select: { number: true } },
   shipment: {
-    select: { deliveryType: true, label: true, shippedAt: true, trackingCode: true, trackingUrl: true, readyForPickupAt: true, lastPickupUpdateAt: true },
+    select: {
+      deliveryType: true,
+      label: true,
+      shippedAt: true,
+      deliveredAt: true,
+      trackingCode: true,
+      trackingUrl: true,
+      readyForPickupAt: true,
+      lastPickupUpdateAt: true,
+    },
   },
   items: { orderBy: { position: "asc" }, select: ITEM_SELECT },
 } as const satisfies Prisma.OrderSelect;
@@ -152,6 +161,7 @@ async function toOrderView(order: OrderRow): Promise<BatchOrderView> {
     deliveryLabel: order.shipment?.label ?? null,
     group: deliveryGroup(deliveryType),
     shippedAt: iso(order.shipment?.shippedAt),
+    deliveredAt: iso(order.shipment?.deliveredAt),
     trackingCode: order.shipment?.trackingCode ?? null,
     readyForPickupAt: iso(order.shipment?.readyForPickupAt),
     lastPickupUpdateAt: iso(order.shipment?.lastPickupUpdateAt),
@@ -248,7 +258,7 @@ export async function listFinishedOrders(tab: "delivered" | "collected", page: n
         firstName: true,
         lastName: true,
         batch: { select: { number: true } },
-        shipment: { select: { deliveryType: true, shippedAt: true, trackingCode: true, trackingUrl: true, readyForPickupAt: true } },
+        shipment: { select: { deliveryType: true, shippedAt: true, deliveredAt: true, trackingCode: true, trackingUrl: true, readyForPickupAt: true } },
       },
     }),
   ]);
@@ -263,6 +273,7 @@ export async function listFinishedOrders(tab: "delivered" | "collected", page: n
       batchRef: order.batch ? batchRef(order.batch.number) : null,
       deliveryType: order.shipment?.deliveryType ?? null,
       shippedAt: iso(order.shipment?.shippedAt),
+      deliveredAt: iso(order.shipment?.deliveredAt),
       trackingCode: order.shipment?.trackingCode ?? null,
       trackingUrl: order.shipment?.trackingUrl ?? null,
       readyForPickupAt: iso(order.shipment?.readyForPickupAt),

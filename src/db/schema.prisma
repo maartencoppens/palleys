@@ -381,6 +381,10 @@ model Order {
   // Een voorraadorder: collectibles die we op voorhand laten maken, zonder klant en zonder betaling. Afgerond
   // (SHIPPED) = de exemplaren liggen klaar en tellen bij Collectible.stock.
   stockOrder              Boolean             @default(false)
+  // Review-vraag (core/modules/reviews): één mail zodra de order afgegeven of toegekomen is. Alleen de hash van het token
+  // in de link wordt bewaard, net als bij de retourlinks.
+  reviewTokenHash         String?             @unique
+  reviewRequestedAt       DateTime?
   // Vrij notitieblok van het team (bv. de Instagram-naam van wie komt ophalen). Nooit zichtbaar voor de klant.
   adminNotes              String?
   adminNotesUpdatedAt     DateTime?
@@ -401,6 +405,7 @@ model Order {
   items                   OrderItem[]
   payments                Payment[]
   shipment                Shipment?
+  review                  Review?
   statusChanges           OrderStatusChange[]
   reprints                Order[]             @relation("Reprints")
   returnRequests          ReturnRequest[]
@@ -737,4 +742,34 @@ model LegalDocumentVersion {
 
   @@unique([document, version])
   @@index([document, createdAt])
+}
+
+// Eén review per bestelling, door de klant via de link uit de review-mail. Eerst modereren, dan publiceren: weigeren
+// mag alleen om een reden uit data/reviews.ts (het reviewbeleid). Op de site staan enkel de getoonde naam, de score,
+// de tekst en onze reactie, nooit het ordernummer of het e-mailadres.
+model Review {
+  id           String       @id @default(uuid())
+  orderId      String       @unique
+  order        Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  rating       Int // 1 tot 5
+  body         String
+  displayName  String // bv. "Lotte V.", door de klant gekozen
+  locale       String       @default("nl")
+  status       ReviewStatus @default(PENDING)
+  rejectReason String? // sleutel uit REVIEW_REJECT_REASONS
+  moderatedBy  String?
+  moderatedAt  DateTime?
+  reply        String? // onze openbare reactie
+  repliedBy    String?
+  repliedAt    DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([status, moderatedAt])
+}
+
+enum ReviewStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
 }

@@ -8,6 +8,7 @@ import {
   ChristmasFooterLightsStrip,
   ChristmasHowItWorksNote,
   ChristmasMadeInGentSnow,
+  ChristmasReviewsDecor,
   ChristmasStepHat,
   ChristmasTeamHat,
 } from "./Accents";
@@ -27,6 +28,7 @@ export const christmasSlots: SeasonSlots = {
   heroDecor: ChristmasHeroDecor,
   heroBeforeTitle: ChristmasHeroGreeting,
   afterHero: ChristmasFeature,
+  reviewsDecor: ChristmasReviewsDecor,
   stepBadge: ChristmasStepHat,
   howItWorksAfter: ChristmasHowItWorksNote,
   collectionDecor: ChristmasCollectionOrnaments,

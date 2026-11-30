@@ -1,4 +1,13 @@
-import { SantaHat, SnowEdge, Star, StringLights } from "@/components/design/seasonal/christmas/Art";
+import {
+  ChristmasTree,
+  Gift,
+  PawTrail,
+  SantaHat,
+  SnowEdge,
+  SnowHills,
+  Star,
+  StringLights,
+} from "@/components/design/seasonal/christmas/Art";
 import { fill } from "@/core/locale/fill";
 import type { SeasonSlotProps } from "../types";
 import { christmasCopy } from "./copy";
@@ -124,6 +133,61 @@ export function ChristmasFooterLightsStrip() {
       {[0, 1, 2, 3, 4].map((copy) => (
         <StringLights key={copy} wire="dark" className="h-auto w-[360px] shrink-0 md:w-[600px]" />
       ))}
+    </div>
+  );
+}
+
+/*
+ * The reviews section dressed like the hero and the Christmas card above it: a garland of lights along the top with
+ * baubles hanging from it, and at the bottom a snowy ground with paw prints and the tree with presents on a heap of
+ * snow. It sits between two light sections, so the garland and the snow mark where it starts and ends. Behind the
+ * content; the section makes room for it (christmas:pt / christmas:pb in ReviewsSection).
+ */
+export function ChristmasReviewsDecor() {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden select-none" aria-hidden>
+      <div className="absolute inset-x-0 top-0 flex justify-center">
+        {[0, 1, 2, 3, 4].map((copy) => (
+          <StringLights key={copy} className="h-auto w-[360px] shrink-0 md:w-[600px]" />
+        ))}
+      </div>
+      <HangingOrnament
+        className="left-[6%] md:left-[11%]"
+        stringClassName="h-16 md:h-24"
+        sizeClassName="w-9 md:w-11"
+        variant="paw"
+        stringColour="bg-medium-green/40"
+      />
+      <HangingOrnament
+        className="left-[24%] hidden lg:flex"
+        stringClassName="h-12"
+        sizeClassName="w-9"
+        stringColour="bg-medium-green/40"
+      />
+      <HangingOrnament
+        className="right-[22%] hidden lg:flex"
+        stringClassName="h-20"
+        sizeClassName="w-10"
+        variant="teal"
+        stringColour="bg-medium-green/40"
+      />
+      <HangingOrnament
+        className="right-[5%] md:right-[9%]"
+        stringClassName="h-12 md:h-16"
+        sizeClassName="w-8 md:w-10"
+        stringColour="bg-medium-green/40"
+      />
+
+      {/* The snow is the page colour and a shade lighter: a thin edge keeps it visible on the light background. */}
+      <SnowHills className="absolute inset-x-0 bottom-0 h-[48px] w-full drop-shadow-[0_-2px_0_rgb(7_88_71/0.12)] md:h-[72px] xl:h-[88px]" />
+      <PawTrail className="absolute bottom-[8px] left-[10%] hidden h-auto w-[200px] sm:block md:w-[260px]" />
+      <div className="absolute right-[5%] bottom-[10px] w-[clamp(76px,13vw,170px)] md:bottom-[16px]">
+        <span className="absolute -inset-x-[14%] bottom-[-3%] h-[9%] rounded-[50%] bg-off-white" />
+        <ChristmasTree className="relative h-auto w-full" />
+        <Gift variant="red" className="absolute bottom-[-2%] left-[-14%] h-auto w-[26%]" />
+        <Gift variant="yellow" className="absolute bottom-[-2%] left-[10%] h-auto w-[20%]" />
+        <Gift variant="teal" className="absolute right-[-10%] bottom-[-2%] h-auto w-[24%]" />
+      </div>
     </div>
   );
 }

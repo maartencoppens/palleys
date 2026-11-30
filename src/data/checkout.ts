@@ -33,6 +33,11 @@ export const RATE_LIMITS = {
   contact: { max: 5, windowMs: 10 * 60 * 1000 },
   // Everything behind the link: the overview, photo uploads and sending a request.
   returnSession: { max: 60, windowMs: 10 * 60 * 1000 },
+  // The review page behind the mail link: opening it and sending the review.
+  reviews: { max: 30, windowMs: 10 * 60 * 1000 },
+  // Asking for a review link on the website: per IP, and per order number (so nobody floods a customer's inbox).
+  reviewLookup: { max: 10, windowMs: 10 * 60 * 1000 },
+  reviewLookupOrder: { max: 3, windowMs: 60 * 60 * 1000 },
 } as const;
 
 // Cart cookie: holds a random token, the cart itself lives in our database.

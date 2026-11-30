@@ -6,12 +6,17 @@ type SectionHeaderProps = {
   subtitle?: string;
   /** Id for the title, so the section can reference it with `aria-labelledby`. */
   titleId?: string;
+  /**
+   * Fade in with the page (SiteAnimations). Off for a header that streams in after the page, e.g. behind Suspense: GSAP
+   * would style it before React hydrates it (a hydration mismatch).
+   */
+  animate?: boolean;
 };
 
 /* Shared "section-header" component from Figma: orange tag above a green DynaPuff title, centred. */
-export default function SectionHeader({ tag, title, subtitle, titleId }: SectionHeaderProps) {
+export default function SectionHeader({ tag, title, subtitle, titleId, animate = true }: SectionHeaderProps) {
   return (
-    <header data-animate="fade-up" className="flex flex-col items-center gap-s text-center">
+    <header data-animate={animate ? "fade-up" : undefined} className="flex flex-col items-center gap-s text-center">
       {tag && <p className="font-label text-xl leading-[19.5px] font-semibold text-accent-highlights md:text-2xl">{tag}</p>}
       <h2
         id={titleId}

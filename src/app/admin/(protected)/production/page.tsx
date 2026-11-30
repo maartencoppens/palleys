@@ -6,12 +6,13 @@ import type { BatchOrderView, ProductionBatchView } from "@/core/modules/batches
 import { finishedLabel } from "@/core/modules/batches/utils";
 import { toLocale } from "@/core/locale/config";
 import { batchZipName } from "@/core/utils/naming";
-import { formatDateTime } from "@/core/utils/format";
+import { formatDateTime, formatDay } from "@/core/utils/format";
 import { Badge } from "@/components/design/Badge";
 import { BatchOrderCard } from "@/components/functional/admin/batches/BatchOrderList";
 import { BatchActionButton, BatchZipButton } from "@/components/functional/admin/batches/BatchButtons";
 import { ItemCheckInButton } from "@/components/functional/admin/orders/ItemCheckInButton";
 import {
+  ArrivedButton,
   BpostDownload,
   FinishOrderForm,
   PickupUpdateForm,
@@ -130,6 +131,7 @@ export default async function AdminProductionPage({ searchParams }: PageProps<"/
                     <>
                       <th className="px-5 py-4 font-semibold">Verzonden</th>
                       <th className="px-5 py-4 font-semibold">Tracking</th>
+                      <th className="px-5 py-4 font-semibold">Toegekomen</th>
                     </>
                   ) : (
                     <>
@@ -167,6 +169,9 @@ export default async function AdminProductionPage({ searchParams }: PageProps<"/
                           ) : (
                             (order.trackingCode ?? "—")
                           )}
+                        </td>
+                        <td data-label="Toegekomen" className="whitespace-nowrap px-5 py-4 text-text-muted">
+                          {order.deliveredAt ? formatDay(order.deliveredAt.slice(0, 10)) : <ArrivedButton orderId={order.id} />}
                         </td>
                       </>
                     ) : (
@@ -264,7 +269,10 @@ function PostProductionBatch({ batch }: { batch: ProductionBatchView }) {
               {open(order) ? (
                 <FinishOrderForm orderId={order.id} deliveryType={order.deliveryType} disabled={!order.allCheckedIn} />
               ) : (
-                <Badge tone="success">{finishedLabel(order.deliveryType)}{order.trackingCode ? ` · ${order.trackingCode}` : ""}</Badge>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Badge tone="success">{finishedLabel(order.deliveryType)}{order.trackingCode ? ` · ${order.trackingCode}` : ""}</Badge>
+                  {order.deliveredAt ? <Badge tone="success">Toegekomen</Badge> : <ArrivedButton orderId={order.id} />}
+                </div>
               )}
             </BatchOrderCard>
           ))}

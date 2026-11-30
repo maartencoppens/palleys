@@ -15,6 +15,7 @@ import {
 import type { Messages } from "@/core/locale/messages";
 import { fill } from "@/core/locale/fill";
 import { prefersReducedMotion } from "@/core/utils/gsap";
+import { HERO_PETS } from "@/data/hero";
 
 /* Photos and their step numbers use the brand blob shapes instead of circles. */
 const BLOB_MASKS = ["mask-blob-1", "mask-blob-2", "mask-blob-3"];
@@ -23,15 +24,12 @@ type HeroCarouselProps = {
   m: Messages["hero"]["flow"];
 };
 
-/** One photo per step of the flow, in the order of the copy's steps. */
-const images = [
-  "/images/hero-flow/photo.webp",
-  "/images/hero-flow/pose.webp",
-  "/images/hero-flow/model.webp",
-  "/images/hero-flow/keychain.webp",
-];
+/** Steps per pet: the customer's photo, then their Palley. */
+const STEPS_PER_PET = 2;
 
-const STEP_ANGLE = 360 / images.length;
+/** Where a slide sits on the wheel: -1 just gone, 0 shown, 1 next. Further away (±2) it waits, hidden, out of sight. */
+const VISIBLE_RANGE = 1;
+const STEP_ANGLE = 90;
 const STEP_DURATION = 3500;
 /** How far (px) a swipe has to travel before it turns the wheel. */
 const SWIPE_THRESHOLD = 40;
@@ -48,15 +46,18 @@ const subscribeToReducedMotion = (onChange: () => void) => {
 };
 
 /*
- * "From photo to Palley": the four steps of the flow as round photos on a wheel that keeps turning,
- * after the Webflow circular carousel. Only the photo in the active slot is shown full size; its
- * neighbours peek in from the edge of the screen.
+ * "From photo to Palley": real customers' pets, each first as the photo they sent and then as their finished Palley,
+ * and then straight on to the next pet (data/hero.ts). The photos ride on a wheel that keeps turning, after the Webflow
+ * circular carousel. Only the photo in the active slot is shown full size; the next one peeks in from the edge.
+ *
+ * There are more slides than places on the wheel, so a slide's place is its distance to the active one (-1 … 1) rather
+ * than its index: the slides further away wait hidden at ±2, and slide in from there.
  *
  * The wheel is plain CSS. Every photo sits on the pivot and gets
  *   rotate(angle) translateX(radius) rotate(-angle)
- * so it lands on the circle but stays upright. Turning the wheel only changes --flow-turn: the
- * transform transition then moves each photo along the arc, counter-clockwise. The position keeps
- * counting up (never wraps), so the wheel always turns the same way instead of spinning back.
+ * so it lands on the circle but stays upright. Turning the wheel changes each photo's
+ * distance: the transform transition then moves it along the arc, counter-clockwise. While dragging, --flow-drag turns
+ * the whole wheel along with the finger.
  *
  *   desktop  from 1280px, where the copy leaves room: the active slot is left of the pivot and tilted up a
  *            little (--flow-slot: 210deg), so the next photo comes in from the right edge and arcs over to
@@ -66,9 +67,15 @@ const subscribeToReducedMotion = (onChange: () => void) => {
  * On desktop its box overlaps the end of the hero copy, so only the photo, caption and controls take clicks.
  * It plays on its own and pauses while hovered, focused or dragged. The visitor can turn it themselves
  * by swiping or dragging the photo (the wheel follows the finger), scrolling sideways on a trackpad,
- * the arrow keys or the dots. With "reduce motion" it doesn't play on its own and the photos switch without turning.
+ * the arrow keys or the dots (one per pet). With "reduce motion" it doesn't play on its own and the photos switch
+ * without turning.
  */
 export default function HeroCarousel({ m }: HeroCarouselProps) {
+  const slides = HERO_PETS.flatMap((pet, petIndex) => [
+    { src: pet.photo, alt: m.pets[petIndex].photoAlt, pet: petIndex, step: 0 },
+    { src: pet.palley, alt: m.pets[petIndex].palleyAlt, pet: petIndex, step: 1 },
+  ]);
+  const count = slides.length;
   const [position, setPosition] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -80,7 +87,9 @@ export default function HeroCarousel({ m }: HeroCarouselProps) {
 
   const dragging = drag !== null;
   const turning = !reducedMotion && !hovered && !focused && !dragging;
-  const active = ((position % images.length) + images.length) % images.length;
+  const ring = (value: number) => ((value % count) + count) % count;
+  const active = ring(position);
+  const activeSlide = slides[active];
 
   useEffect(() => {
     if (!turning) return;
@@ -88,10 +97,10 @@ export default function HeroCarousel({ m }: HeroCarouselProps) {
     return () => clearTimeout(timer);
   }, [turning, position]);
 
-  // A dot turns the wheel the short way round.
-  const goTo = (index: number) => {
-    const steps = (index - active + images.length) % images.length;
-    setPosition((current) => current + (steps > images.length / 2 ? steps - images.length : steps));
+  // A dot shows that pet's photo, turning the wheel the short way round.
+  const goTo = (pet: number) => {
+    const steps = ring(pet * STEPS_PER_PET - active);
+    setPosition((current) => current + (steps > count / 2 ? steps - count : steps));
   };
 
   const step = (steps: number) => setPosition((current) => current + steps);
@@ -147,7 +156,7 @@ export default function HeroCarousel({ m }: HeroCarouselProps) {
       onFocus={() => setFocused(true)}
       onBlur={onBlur}
       onKeyDown={onKeyDown}
-      style={{ "--flow-turn": `${position * STEP_ANGLE + dragTurn}deg` } as CSSProperties}
+      style={{ "--flow-drag": `${dragTurn}deg` } as CSSProperties}
       className="pointer-events-none relative flex flex-col items-center gap-l self-center pt-2 *:pointer-events-auto pb-24 [--flow-radius:calc(var(--flow-size)*1.08)] [--flow-size:min(54vw,240px)] [--flow-slot:270deg] md:pb-44 xl:absolute xl:inset-y-0 xl:right-[4%] xl:left-[54%] xl:justify-center xl:pt-24 xl:pb-0 xl:[--flow-radius:calc(var(--flow-size)*1.05)] xl:[--flow-size:clamp(260px,25vw,460px)] xl:[--flow-slot:210deg]"
     >
       <div
@@ -167,15 +176,18 @@ export default function HeroCarousel({ m }: HeroCarouselProps) {
           />
 
           <ul>
-            {m.steps.map((step, index) => {
-              const distance = (index - active + images.length) % images.length;
+            {slides.map((slide, index) => {
+              // -1 … 1 on the wheel; everything further away waits hidden at ±2, so it slides in from out of sight.
+              const offset = ring(index - position);
+              const distance = Math.max(-2, Math.min(2, offset > count / 2 ? offset - count : offset));
+              const visible = Math.abs(distance) <= VISIBLE_RANGE;
               return (
                 <li
-                  key={step.title}
+                  key={slide.src}
                   aria-hidden={distance !== 0}
                   style={
                     {
-                      "--angle": `calc(var(--flow-slot) + ${index * STEP_ANGLE}deg - var(--flow-turn))`,
+                      "--angle": `calc(var(--flow-slot) + ${distance * STEP_ANGLE}deg - var(--flow-drag))`,
                     } as CSSProperties
                   }
                   className={`absolute top-[calc(var(--flow-size)/-2)] left-[calc(var(--flow-size)/-2)] size-(--flow-size) [transform:rotate(var(--angle))_translateX(var(--flow-radius))_rotate(calc(var(--angle)*-1))] duration-1000 ease-[cubic-bezier(0.34,1.25,0.64,1)] motion-reduce:transition-none ${
@@ -185,7 +197,7 @@ export default function HeroCarousel({ m }: HeroCarouselProps) {
                   <div
                     className={`relative size-full transition-[scale,opacity] duration-1000 motion-reduce:transition-none ${
                       distance === 0 ? "scale-100" : "scale-[0.58]"
-                    } ${distance === 2 ? "opacity-0" : "opacity-100"}`}
+                    } ${visible ? "opacity-100" : "opacity-0"}`}
                   >
                     {/*
                      * The photo sits in the brand blob. A mask cuts off rings and box-shadows, so the off-white rim is a
@@ -194,13 +206,13 @@ export default function HeroCarousel({ m }: HeroCarouselProps) {
                     <div className="relative size-full drop-shadow-[0_18px_24px_rgb(0_0_0/0.35)]">
                       <span className={`absolute inset-0 bg-off-white ${BLOB_MASKS[index % BLOB_MASKS.length]}`} aria-hidden />
                       <Image
-                        src={images[index]}
+                        src={slide.src}
                         width={640}
                         height={640}
                         sizes="(min-width: 1280px) 460px, 240px"
-                        loading="eager"
+                        loading={index < 3 ? "eager" : "lazy"}
                         draggable={false}
-                        alt={step.alt}
+                        alt={slide.alt}
                         className={`absolute inset-[6px] size-[calc(100%-12px)] bg-off-white object-cover ${BLOB_MASKS[index % BLOB_MASKS.length]}`}
                       />
                     </div>
@@ -208,7 +220,7 @@ export default function HeroCarousel({ m }: HeroCarouselProps) {
                       className={`absolute top-[4%] left-[4%] grid size-[22%] place-items-center bg-title-accent font-display text-[clamp(1.25rem,0.9rem+1.4vw,2rem)] font-bold text-banner-text ${BLOB_MASKS[(index + 1) % BLOB_MASKS.length]}`}
                       aria-hidden
                     >
-                      {index + 1}
+                      {slide.step + 1}
                     </span>
                   </div>
                 </li>
@@ -222,27 +234,27 @@ export default function HeroCarousel({ m }: HeroCarouselProps) {
       <div aria-live={turning ? "off" : "polite"} className="text-center">
         <div key={active} className="animate-flow-caption motion-reduce:animate-none">
           <p className="font-label text-xs font-bold tracking-[1.22px] text-light-green uppercase">
-            {fill(m.step, { current: active + 1, total: images.length })}
+            {fill(m.step, { current: activeSlide.step + 1, total: STEPS_PER_PET })}
           </p>
           <p className="font-display text-[clamp(1.5rem,1.1rem+1.2vw,2rem)] leading-tight font-medium text-title-accent">
-            {m.steps[active].title}
+            {m.steps[activeSlide.step].title}
           </p>
         </div>
       </div>
 
       <div className="flex items-center gap-1">
-        {m.steps.map((step, index) => (
+        {HERO_PETS.map((pet, index) => (
           <button
-            key={step.title}
+            key={pet.photo}
             type="button"
             onClick={() => goTo(index)}
-            aria-label={fill(m.goTo, { number: index + 1, title: step.title })}
-            aria-current={index === active ? "step" : undefined}
+            aria-label={fill(m.goTo, { number: index + 1 })}
+            aria-current={index === activeSlide.pet ? "step" : undefined}
             className="group grid h-8 place-items-center px-1"
           >
             <span
               className={`block h-2.5 rounded-pill transition-all duration-300 ${
-                index === active ? "w-7 bg-title-accent" : "w-2.5 bg-off-white/45 group-hover:bg-off-white/75"
+                index === activeSlide.pet ? "w-7 bg-title-accent" : "w-2.5 bg-off-white/45 group-hover:bg-off-white/75"
               }`}
             />
           </button>

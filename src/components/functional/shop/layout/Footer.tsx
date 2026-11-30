@@ -10,6 +10,7 @@ import { PRIVACY_URL, TERMS_URL } from "@/data/checkout";
 import { CONTACT_DETAILS_URL, SOCIAL_LINKS } from "@/data/company";
 import { SHIPPING_POLICY_URL } from "@/data/shipping";
 import { RETURN_URL } from "@/data/returns";
+import { REVIEW_URL } from "@/data/reviews";
 import Seasonal from "@/components/functional/seasonal/Seasonal";
 
 const socialIcons = [
@@ -123,6 +124,7 @@ export default async function Footer({
         { label: m.faq, href: "/#faq" },
         { label: m.shipping, href: SHIPPING_POLICY_URL },
         { label: m.returns, href: RETURN_URL },
+        { label: m.reviews, href: REVIEW_URL },
       ],
     },
   ];

@@ -28,6 +28,7 @@ import {
   RETURN_URL,
   WITHDRAWAL_DAYS,
 } from "@/data/returns";
+import { requestReviewForOrder } from "@/core/modules/reviews/service";
 import { buildReturnDecisionMail, buildReturnLinkMail, buildReturnReceiptMail, buildReturnTeamMail } from "./emails";
 import { canTransitionReturn, OPEN_RETURN_STATUSES, RETURN_ACCESS_ORDER_STATUSES } from "./status";
 import {
@@ -657,5 +658,7 @@ export async function setDeliveredOn(orderId: string, day: CalendarDay | null, a
       },
     }),
   ]);
+  // The parcel arrived: the customer gets the review mail (once, never on a correction of the date).
+  if (day) await requestReviewForOrder(orderId, "delivered");
   return { orderId, deliveredOn: day };
 }
