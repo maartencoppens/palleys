@@ -220,13 +220,27 @@ function PostProductionBatch({ batch }: { batch: ProductionBatchView }) {
   const open = (order: BatchOrderView) => OPEN.includes(order.status);
 
   return (
-    <div className="rounded-3xl bg-white p-6">
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+    // Open by default; click the header to fold a batch you're not working on (native <details>, no JS needed).
+    <details open className="group/batch rounded-3xl bg-white p-6">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-1 [&::-webkit-details-marker]:hidden">
+        <svg
+          className="size-4 shrink-0 text-medium-green transition-transform group-open/batch:rotate-90"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M6 3.5 10.5 8 6 12.5" />
+        </svg>
         <span className="font-display text-xl font-medium text-medium-green">{batch.ref}</span>
         <span className="text-sm text-text-muted">
-          terug van JLC {batch.receivedAt && formatDateTime(batch.receivedAt)} · {batch.counts.orders} orders
+          terug van JLC {batch.receivedAt && formatDateTime(batch.receivedAt)} · {batch.counts.orders} orders ·{" "}
+          {batch.orders.filter((order) => order.photoMarketingConsent).length} met foto-toestemming
         </span>
-      </div>
+      </summary>
 
       {other.length > 0 && (
         <div role="alert" className="mt-4 rounded-2xl bg-pink p-4 text-sm text-[#a3341a]">
@@ -245,7 +259,7 @@ function PostProductionBatch({ batch }: { batch: ProductionBatchView }) {
             </>
           )}
           {deliver.map((order) => (
-            <BatchOrderCard key={order.id} order={order} itemActions={checkIn(order)} withComments>
+            <BatchOrderCard key={order.id} order={order} itemActions={checkIn(order)} withComments withPhotoConsent>
               {order.address && <p className="text-sm">{order.address}</p>}
               {open(order) ? (
                 <FinishOrderForm orderId={order.id} deliveryType={order.deliveryType} disabled={!order.allCheckedIn} />
@@ -259,7 +273,7 @@ function PostProductionBatch({ batch }: { batch: ProductionBatchView }) {
         <section aria-label="Afhalen" className="flex flex-col gap-4">
           <h3 className={h3}>Afhalen · {pickup.length}</h3>
           {pickup.map((order) => (
-            <BatchOrderCard key={order.id} order={order} itemActions={checkIn(order)} withComments>
+            <BatchOrderCard key={order.id} order={order} itemActions={checkIn(order)} withComments withPhotoConsent>
               <p className="text-sm">
                 {order.deliveryLabel}
                 <br />
@@ -282,6 +296,6 @@ function PostProductionBatch({ batch }: { batch: ProductionBatchView }) {
           ))}
         </section>
       </div>
-    </div>
+    </details>
   );
 }

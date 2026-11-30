@@ -59,6 +59,8 @@ export type BatchOrderView = {
   readyForPickupAt: string | null;
   lastPickupUpdateAt: string | null;
   attentionReason: string | null;
+  /** The customer allowed photos of their Palley for marketing (checkout, art. 5.4). */
+  photoMarketingConsent: boolean;
   allCheckedIn: boolean;
   items: BatchItemView[];
   /** What the team wrote about the whole order (notepad, typed reasons), oldest first. */

@@ -56,12 +56,15 @@ export function BatchOrderCard({
   children,
   itemActions,
   withComments = false,
+  withPhotoConsent = false,
 }: {
   order: BatchOrderView;
   children?: ReactNode;
   itemActions?: ItemActions;
   /** Show the comments per Palley and about the whole order (post-production). */
   withComments?: boolean;
+  /** Show whether we may take marketing photos of this order (post-production, where the photos are taken). */
+  withPhotoConsent?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-off-white-dark p-4">
@@ -72,6 +75,12 @@ export function BatchOrderCard({
         <DeliveryBadge deliveryType={order.deliveryType} />
         <span className="text-sm text-text-muted">{order.customerName}</span>
         {order.attentionReason && <Badge tone="danger">Aandacht</Badge>}
+        {withPhotoConsent &&
+          (order.photoMarketingConsent ? (
+            <Badge tone="success">Foto&apos;s voor marketing: ja</Badge>
+          ) : (
+            <Badge>Foto&apos;s voor marketing: nee</Badge>
+          ))}
       </div>
       {order.attentionReason && <p className="text-sm text-[#a3341a]">{order.attentionReason}</p>}
       {withComments && <PalleyComments comments={order.comments} title="Over de hele order" />}
