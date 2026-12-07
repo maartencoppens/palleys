@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildNewOrderTeamMail, buildOrderConfirmation, buildProductionMail, type ConfirmationOrder } from "./emails";
+import { buildNewOrderTeamMail, buildOrderConfirmation, buildPrintMail, buildProductionMail, type ConfirmationOrder } from "./emails";
 
 const order: ConfirmationOrder = {
   number: "PLY1001",
@@ -101,6 +101,23 @@ describe("production mail", () => {
 
   it("speaks the customer's language", () => {
     expect(buildProductionMail({ number: "PLY1001", firstName: "Emma", locale: "en" }).subject).toBe("Your order PLY1001 is in production");
+  });
+});
+
+describe("print mail", () => {
+  it("says the order went to the printer and what comes next for its delivery", () => {
+    const home = buildPrintMail({ number: "PLY1001", firstName: "Emma <3", locale: "nl", deliveryType: "HOME" });
+    expect(home.subject).toBe("Je bestelling PLY1001 wordt geprint");
+    expect(home.text).toContain("op weg naar jou");
+    expect(home.html).toContain("Emma &lt;3");
+    expect(buildPrintMail({ number: "PLY1001", firstName: "Emma", locale: "nl", deliveryType: "PICKUP" }).text).toContain("klaarligt om af te halen");
+    expect(buildPrintMail({ number: "PLY1001", firstName: "Emma", locale: "nl", deliveryType: "HANDOVER" }).text).toContain("persoonlijk");
+  });
+
+  it("speaks the customer's language and never names the printer", () => {
+    const mail = buildPrintMail({ number: "PLY1001", firstName: "Emma", locale: "en", deliveryType: "SERVICE_POINT" });
+    expect(mail.subject).toBe("Your order PLY1001 is being printed");
+    expect(mail.text).not.toMatch(/jlc/i);
   });
 });
 

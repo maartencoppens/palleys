@@ -12,8 +12,8 @@ export const REVIEW_LIMITS = {
   reply: 1000,
 } as const;
 
-// How many published reviews the homepage shows.
-export const HOME_REVIEW_COUNT = 6;
+// How many published reviews the carousel on the homepage shows, newest first.
+export const HOME_REVIEW_COUNT = 10;
 
 /*
  * The only reasons to refuse a review (LEGAL-REVIEW: they are the reviewbeleid shown under the reviews,

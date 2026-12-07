@@ -68,7 +68,7 @@ beforeEach(() => {
 type Delivery = "HOME" | "PICKUP" | "HANDOVER";
 
 /** A paid order with one personalised Palley and one collectible, print-ready unless told otherwise. */
-async function paidOrder({ delivery = "HOME" as Delivery, printReady = true, locale = "nl", houseNumber = "12 bus 3" } = {}) {
+async function paidOrder({ delivery = "HOME" as Delivery, printReady = true, locale = "nl", houseNumber = "12 bus 3", confirmed = false } = {}) {
   const previewId = randomUUID();
   await prisma.preview.create({
     data: { id: previewId, status: printReady ? "PRINT_READY" : "APPROVED", processedKey: printReady ? `previews/${previewId}/processed-1.zip` : null },
@@ -84,6 +84,8 @@ async function paidOrder({ delivery = "HOME" as Delivery, printReady = true, loc
         number: await nextOrderNumber(tx),
         status: "PAID",
         paidAt: new Date(),
+        // Without a confirmation mail the customer gets none of the later ones either.
+        confirmationSentAt: confirmed ? new Date() : null,
         email: "batch@example.com",
         firstName: "Batch",
         lastName: "Klant",
@@ -260,6 +262,32 @@ describe("JLC and post-production", () => {
     const delivered = await service.listFinishedOrders("delivered", 1);
     expect(delivered.orders.some((order) => order.id === pickup.id)).toBe(false);
     expect(delivered.orders.some((order) => order.id === home.id)).toBe(true);
+  });
+
+  it("mails each confirmed customer once when their batch goes to the printer", async () => {
+    const home = await paidOrder({ delivery: "HOME", confirmed: true });
+    const pickup = await paidOrder({ delivery: "PICKUP", confirmed: true, locale: "en" });
+    const unconfirmed = await paidOrder({ delivery: "HOME" });
+    const { batchId } = await newBatch([home.id, pickup.id, unconfirmed.id]);
+    await service.sendBatchToJlc(batchId, ADMIN);
+    await expect(service.sendBatchToJlc(batchId, ADMIN)).rejects.toThrow("al naar JLC");
+
+    const printMails = mail.sent.filter((sent) => sent.idempotencyKey.startsWith("order-printing-"));
+    expect(printMails.map((sent) => sent.idempotencyKey).sort()).toEqual([`order-printing-${home.id}`, `order-printing-${pickup.id}`].sort());
+    expect(printMails.find((sent) => sent.idempotencyKey.endsWith(home.id))!.subject).toBe(`Je bestelling ${home.number} wordt geprint`);
+    expect(printMails.find((sent) => sent.idempotencyKey.endsWith(pickup.id))!.text).toContain("pick up");
+    const log = await prisma.orderStatusChange.findMany({ where: { orderId: home.id }, select: { note: true } });
+    expect(log.map((row) => row.note)).toContain("Klant gemaild: bestelling wordt geprint");
+  });
+
+  it("still sends the batch when a print mail fails, and flags the order", async () => {
+    const order = await paidOrder({ confirmed: true });
+    const { batchId } = await newBatch([order.id]);
+    mail.fail = true;
+    await service.sendBatchToJlc(batchId, ADMIN);
+    const after = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+    expect(after.status).toBe("IN_PRODUCTION");
+    expect(after.attentionReason).toContain("Printmail");
   });
 
   it("warns about an address bpost can't take instead of exporting it", async () => {

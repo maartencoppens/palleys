@@ -10,7 +10,9 @@ import type { PublicReview } from "@/core/modules/reviews/types";
 import { formatDay } from "@/core/utils/format";
 import { HOME_REVIEW_COUNT, REVIEW_URL } from "@/data/reviews";
 import Seasonal from "@/components/functional/seasonal/Seasonal";
+import ReviewCarousel from "./ReviewCarousel";
 import ReviewPolicy from "./ReviewPolicy";
+import ReviewText from "./ReviewText";
 
 const numberFormat = (locale: string) =>
   new Intl.NumberFormat(locale === "en" ? "en-GB" : "nl-BE", {
@@ -23,27 +25,26 @@ async function ReviewCard({ review }: { review: PublicReview }) {
     getLocale(),
   ]);
   return (
-    <li className="flex flex-col gap-3 rounded-3xl bg-white p-6">
+    // Own text color: the section's color can change with the season (white in the Christmas edition).
+    <article className="flex flex-col gap-3 rounded-3xl bg-white p-6 text-text-primary">
       <StarRating
         rating={review.rating}
         label={fill(m.starsLabel, { rating: review.rating })}
       />
-      <p className="text-base leading-[1.6] whitespace-pre-line text-text-primary">
-        {review.body}
-      </p>
-      <p className="mt-auto text-sm text-text-muted">
-        <span className="font-label font-bold text-medium-green">
-          {review.displayName}
-        </span>{" "}
-        · {m.verified} · {formatDay(review.createdAt.slice(0, 10), locale)}
-      </p>
-      {review.reply && (
-        <div className="rounded-2xl bg-off-white p-4 text-sm leading-[1.5]">
-          <p className="font-label font-bold text-medium-green">{m.reply}</p>
-          <p className="whitespace-pre-line">{review.reply}</p>
-        </div>
-      )}
-    </li>
+      <ReviewText
+        body={review.body}
+        reply={review.reply}
+        m={{ reply: m.reply, more: m.more, less: m.less }}
+        meta={
+          <p className="text-sm text-text-muted">
+            <span className="font-label font-bold text-medium-green">
+              {review.displayName}
+            </span>{" "}
+            · {m.verified} · {formatDay(review.createdAt.slice(0, 10), locale)}
+          </p>
+        }
+      />
+    </article>
   );
 }
 
@@ -80,11 +81,10 @@ async function LiveReviews() {
           <p className="font-label text-lg font-bold text-medium-green">{fill(m.average, { rating: average })}</p>
           <p className="text-text-muted">{summary.count === 1 ? m.countOne : fill(m.count, { count: summary.count })}</p>
         </div>
-        <ul className="grid w-full gap-6 md:grid-cols-2 xl:grid-cols-3">
-          {reviews.map((review) => (
-            <ReviewCard key={review.id} review={review} />
-          ))}
-        </ul>
+        <ReviewCarousel
+          m={m.carousel}
+          items={reviews.map((review) => ({ id: review.id, card: <ReviewCard review={review} /> }))}
+        />
         <Button href={REVIEW_URL} variant="secondary">
           {m.write}
         </Button>
@@ -94,7 +94,7 @@ async function LiveReviews() {
   );
 }
 
-/* "What customers say": published reviews with the average, and the review policy folded underneath. */
+/* "What customers say": the latest published reviews in a carousel, with the average, and the review policy folded underneath. */
 export default function ReviewsSection() {
   return (
     <Suspense fallback={null}>

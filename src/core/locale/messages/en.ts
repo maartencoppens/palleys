@@ -793,7 +793,16 @@ export const en: Messages = {
     starsLabel: "{rating} out of 5 stars",
     verified: "Verified buyer",
     reply: "Reply from Palleys",
+    more: "Read more",
+    less: "Read less",
     write: "Write a review",
+    carousel: {
+      label: "Customer reviews",
+      slide: "Review {current} of {total}",
+      previous: "Previous reviews",
+      next: "Next reviews",
+      goTo: "Show reviews from number {number}",
+    },
     policy: {
       title: "About these reviews",
       items: [
@@ -929,6 +938,18 @@ export const en: Messages = {
     title: "Your Palley is going into production, {name}!",
     text: "We’ve approved the pose of your pet. The custom Palley from order {number} is now going into production: we turn it into a 3D model, have it printed and finish it by hand in Ghent.",
     noCancel: "Because we’re now making it especially for you, your custom Palley can no longer be cancelled free of charge. If anything turns out to be wrong with it, our guarantee has you covered.",
+    footer: "Questions? Just reply to this e-mail.",
+  },
+
+  printEmail: {
+    subject: "Your order {number} is being printed",
+    title: "Your order is off to the printer, {name}!",
+    text: "Your order {number} has gone to our printing partner, where it’s 3D-printed in full colour. As soon as the prints are back, we finish everything by hand in Ghent.",
+    next: {
+      ship: "Then your parcel is on its way to you.",
+      pickup: "Then we’ll e-mail you when your order is ready to pick up at campus Kantienberg.",
+      handover: "Then we’ll let you know when we can hand over your order in person.",
+    },
     footer: "Questions? Just reply to this e-mail.",
   },
 

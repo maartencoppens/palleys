@@ -11,6 +11,7 @@ import { palleyNameOf } from "@/core/modules/orders/utils";
 import { activeQuantity, allItemsCheckedIn, checkInItemOf, OPEN_ORDER_STATUSES } from "@/core/modules/orders/check-in";
 import { buildPickupMail } from "@/core/modules/orders/emails";
 import { updateOrderStatus } from "@/core/modules/orders/admin";
+import { mailOrderAtPrinter } from "@/core/modules/orders/production";
 import { moveOrder } from "@/core/modules/payments/service";
 import { getShopSettings } from "@/core/modules/settings/service";
 import { collectibleImageUrl } from "@/core/modules/collectibles/utils";
@@ -387,7 +388,7 @@ async function moveBatch(
   });
 }
 
-/** The files went to JLC: the batch is fixed and every order goes IN_PRODUCTION. */
+/** The files went to JLC: the batch is fixed, every order goes IN_PRODUCTION and its customer gets the print mail. */
 export async function sendBatchToJlc(batchId: string, adminName: string) {
   const batch = await prisma.batch.findUnique({ where: { id: batchId }, include: BATCH_INCLUDE });
   if (!batch) throw new BatchNotFoundError(batchId);
@@ -403,7 +404,12 @@ export async function sendBatchToJlc(batchId: string, adminName: string) {
   const ref = batchRef(batch.number);
   const notMoved: string[] = [];
   for (const order of batch.orders) {
-    if (!(await moveOrder(order.id, "IN_PRODUCTION", SOURCE(adminName), `${ref} verzonden naar JLC`))) notMoved.push(order.number);
+    if (!(await moveOrder(order.id, "IN_PRODUCTION", SOURCE(adminName), `${ref} verzonden naar JLC`))) {
+      notMoved.push(order.number);
+      continue;
+    }
+    // Only the move that just happened mails, so pressing again or a retry never sends a second one.
+    await mailOrderAtPrinter(order.id, ref, adminName);
   }
   if (notMoved.length > 0) console.warn(`[batches] ${ref}: not moved to IN_PRODUCTION: ${notMoved.join(", ")}`);
   return { batchId, notMoved };

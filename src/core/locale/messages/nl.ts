@@ -954,7 +954,16 @@ export const nl = {
     starsLabel: "{rating} van 5 sterren",
     verified: "Geverifieerde koper",
     reply: "Reactie van Palleys",
+    more: "Lees meer",
+    less: "Lees minder",
     write: "Schrijf een review",
+    carousel: {
+      label: "Reviews van klanten",
+      slide: "Review {current} van {total}",
+      previous: "Vorige reviews",
+      next: "Volgende reviews",
+      goTo: "Toon reviews vanaf nummer {number}",
+    },
     policy: {
       title: "Over deze reviews",
       items: [
@@ -1112,6 +1121,20 @@ export const nl = {
     text: "We hebben de pose van je huisdier goedgekeurd. Je Palley op maat uit bestelling {number} gaat nu in productie: we maken er een 3D-model van, laten hem printen en werken hem met de hand af in Gent.",
     noCancel:
       "Omdat we hem nu speciaal voor jou maken, kun je je Palley op maat niet meer kosteloos annuleren. Is er straks iets mis mee, dan lossen we het op via onze garantie.",
+    footer: "Vragen? Antwoord gewoon op deze mail.",
+  },
+
+  // DRAFT: to be reviewed. Sent once per order, when its batch goes to the printer (Productie → "verzonden naar JLC").
+  // The printer isn't named on purpose.
+  printEmail: {
+    subject: "Je bestelling {number} wordt geprint",
+    title: "Je bestelling gaat naar de printer, {name}!",
+    text: "Je bestelling {number} is vertrokken naar onze printpartner, waar ze in volle kleur 3D-geprint wordt. Zodra de prints terug zijn, werken we alles met de hand af in Gent.",
+    next: {
+      ship: "Daarna gaat je pakje op weg naar jou.",
+      pickup: "Daarna mailen we je wanneer je bestelling klaarligt om af te halen op campus Kantienberg.",
+      handover: "Daarna laten we je weten wanneer we je bestelling persoonlijk kunnen overhandigen.",
+    },
     footer: "Vragen? Antwoord gewoon op deze mail.",
   },
 

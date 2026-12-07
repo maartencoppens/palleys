@@ -249,6 +249,34 @@ export function buildProductionMail(order: ProductionMailOrder, { company = COMP
   return { subject, html, text };
 }
 
+export type PrintMailOrder = { number: string; firstName: string; locale: string; deliveryType: string | null };
+
+/** "Your order is being printed": once per order, when its batch goes to the printer. Pure, like the others. */
+export function buildPrintMail(order: PrintMailOrder, { company = COMPANY }: { company?: Pick<typeof COMPANY, "legalName" | "address" | "email"> } = {}) {
+  const locale = toLocale(order.locale);
+  const m = MESSAGES[locale].printEmail;
+  const values = { number: order.number, name: order.firstName };
+  const subject = fill(m.subject, values);
+  const title = fill(m.title, values);
+  const next = order.deliveryType === "PICKUP"
+    ? m.next.pickup
+    : order.deliveryType === "HANDOVER"
+      ? m.next.handover
+      : order.deliveryType
+        ? m.next.ship
+        : null;
+  const paragraphs = [fill(m.text, values), next, m.footer].filter((paragraph): paragraph is string => Boolean(paragraph));
+  const html = `<!doctype html>
+<html lang="${locale}"><body style="font-family:Arial,sans-serif;color:#1f2d24;max-width:560px;margin:0 auto;padding:24px">
+  <h1 style="font-size:22px">${escapeHtml(title)}</h1>
+  ${paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("\n  ")}
+  <hr style="border:none;border-top:1px solid #ddd">
+  <p style="font-size:12px;color:#666">${escapeHtml(company.legalName)} · ${escapeHtml(company.address)}<br>${escapeHtml(company.email)}</p>
+</body></html>`;
+  const text = [title, "", ...paragraphs.flatMap((paragraph) => [paragraph, ""]), [company.legalName, company.address, company.email].join(" · ")].join("\n");
+  return { subject, html, text };
+}
+
 export type NewOrderTeamMailOrder = {
   number: string;
   firstName: string;
