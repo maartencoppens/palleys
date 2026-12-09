@@ -5,6 +5,7 @@ import { formatDateTime } from "@/core/utils/format";
 import { PhotoThumbnails } from "@/components/functional/admin/PhotoThumbnails";
 import { PreviewStatusBadge } from "@/components/functional/admin/PreviewStatusBadge";
 import { AddonBadges } from "@/components/functional/admin/AddonBadges";
+import { Badge } from "@/components/design/Badge";
 
 export const instant = false;
 
@@ -79,6 +80,11 @@ export default async function AdminReviewPage() {
                   </td>
                   <td data-label="Status" className="px-5 py-4">
                     <PreviewStatusBadge status={preview.status} />
+                    {preview.poseWorkBy && (
+                      <span className="mt-1 block">
+                        <Badge tone="waiting">Bezig: {preview.poseWorkBy}</Badge>
+                      </span>
+                    )}
                   </td>
                   <td data-label="E-mail" className="px-5 py-4 font-semibold">{preview.email ?? "—"}</td>
                   <td data-label="Fout"

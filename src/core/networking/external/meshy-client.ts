@@ -62,14 +62,39 @@ export function assertValidWebhookToken(token: string) {
   }
 }
 
-export async function createImageTo3dTask(input: {
-  image: Buffer;
-  mimeType: string;
-}): Promise<string> {
+// Welk endpoint een taak maakte: Meshy leest ze ook per endpoint terug. Zelfde namen als de Prisma-enum.
+export type MeshyTaskType = "IMAGE_TO_3D" | "MULTI_IMAGE_TO_3D";
+
+const TASK_PATHS: Record<MeshyTaskType, string> = {
+  IMAGE_TO_3D: "/image-to-3d",
+  MULTI_IMAGE_TO_3D: "/multi-image-to-3d",
+};
+
+export type MeshyImage = { image: Buffer; mimeType: string };
+
+function toDataUri({ image, mimeType }: MeshyImage) {
+  return `data:${mimeType};base64,${image.toString("base64")}`;
+}
+
+export async function createImageTo3dTask(input: MeshyImage): Promise<string> {
   try {
-    const res = await meshy.post<{ result: string }>("/image-to-3d", {
+    const res = await meshy.post<{ result: string }>(TASK_PATHS.IMAGE_TO_3D, {
       ...MESHY_TASK_OPTIONS,
-      image_url: `data:${input.mimeType};base64,${input.image.toString("base64")}`,
+      image_url: toDataUri(input),
+      webhook_url: webhookUrl(),
+    });
+    return res.data.result;
+  } catch (error) {
+    throw toMeshyError(error, "create task");
+  }
+}
+
+// 2 tot 4 views van dezelfde pose. Meshy neemt de eerste als voorkant; de volgorde van de rest maakt niet uit.
+export async function createMultiImageTo3dTask(images: MeshyImage[]): Promise<string> {
+  try {
+    const res = await meshy.post<{ result: string }>(TASK_PATHS.MULTI_IMAGE_TO_3D, {
+      ...MESHY_TASK_OPTIONS,
+      image_urls: images.map(toDataUri),
       webhook_url: webhookUrl(),
     });
     return res.data.result;
@@ -96,10 +121,10 @@ export function getModelFileUrls(task: MeshyTask): ModelFileUrls | null {
   return { glb, obj, mtl, texture };
 }
 
-export async function getImageTo3dTask(taskId: string): Promise<MeshyTask> {
+export async function getMeshyTask(taskId: string, type: MeshyTaskType): Promise<MeshyTask> {
   try {
     const res = await meshy.get<MeshyTask>(
-      `/image-to-3d/${encodeURIComponent(taskId)}`,
+      `${TASK_PATHS[type]}/${encodeURIComponent(taskId)}`,
     );
     return res.data;
   } catch (error) {

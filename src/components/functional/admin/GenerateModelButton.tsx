@@ -5,21 +5,26 @@ import { useRouter } from "next/navigation";
 import { postGenerateModel } from "@/core/modules/previews/api";
 import { getApiErrorMessage } from "@/core/networking/api";
 import { Button } from "@/components/design/Button";
+import { confirmOthersPoseWork } from "./PoseWorkClaim";
 
 type GenerateModelButtonProps = {
   previewId: string;
   hasModel: boolean;
+  /** A colleague working on the pose: asked about first. */
+  busyBy?: string | null;
 };
 
 export function GenerateModelButton({
   previewId,
   hasModel,
+  busyBy = null,
 }: GenerateModelButtonProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleClick() {
+    if (!confirmOthersPoseWork(busyBy)) return;
     const question = hasModel
       ? "Een nieuw 3D-model laten maken? Dit kost Meshy-credits."
       : "Pose goedkeuren en het 3D-model laten maken? Dit kost Meshy-credits.";

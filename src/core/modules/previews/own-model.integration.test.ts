@@ -21,7 +21,7 @@ vi.mock("@/core/networking/external/meshy-client", () => ({
   MeshyError: class MeshyError extends Error {},
   assertValidWebhookToken: () => undefined,
   createImageTo3dTask: async () => `task-${randomUUID()}`,
-  getImageTo3dTask: async () => ({ status: "IN_PROGRESS" }),
+  getMeshyTask: async () => ({ status: "IN_PROGRESS" }),
   getModelFileUrls: () => null,
   downloadModel: async () => Buffer.from(""),
   isFinishedStatus: () => false,

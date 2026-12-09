@@ -5,23 +5,28 @@ import { useRouter } from "next/navigation";
 import { postGeneratePose } from "@/core/modules/previews/api";
 import { getApiErrorMessage } from "@/core/networking/api";
 import { Button } from "@/components/design/Button";
+import { confirmOthersPoseWork } from "./PoseWorkClaim";
 
 type GeneratePoseButtonProps = {
   previewId: string;
   hasPose: boolean;
   attemptsLeft: number;
+  /** A colleague working on the pose: asked about first. */
+  busyBy?: string | null;
 };
 
 export function GeneratePoseButton({
   previewId,
   hasPose,
   attemptsLeft,
+  busyBy = null,
 }: GeneratePoseButtonProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleClick() {
+    if (!confirmOthersPoseWork(busyBy)) return;
     setLoading(true);
     setError(null);
     try {

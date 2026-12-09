@@ -15,10 +15,13 @@ import { generatePose as geminiGeneratePose } from "@/core/networking/external/g
 import {
   assertValidWebhookToken,
   createImageTo3dTask,
+  createMultiImageTo3dTask,
   downloadModel,
-  getImageTo3dTask,
+  getMeshyTask,
   getModelFileUrls,
   isFinishedStatus,
+  type MeshyImage,
+  type MeshyTaskType,
 } from "@/core/networking/external/meshy-client";
 import {
   assertTransition,
@@ -57,6 +60,8 @@ import type {
   PhotoInput,
   ReviewListItem,
   MeshyProgress,
+  PoseWork,
+  PoseWorkClaimInput,
   StatusOverrideInput,
 } from "./types";
 
@@ -65,7 +70,13 @@ import { MAX_PHOTOS_PER_PREVIEW, MAX_STORED_PHOTOS_PER_PREVIEW, PRINT_FILE_CONTE
 import { z } from "zod";
 import { parsePreviewRef } from "@/core/utils/naming";
 import { readModelMeta } from "@/core/modules/print-prep/model-meta";
-import { MAX_POSE_ATTEMPTS, MAX_UPLOADED_POSES } from "@/data/pipeline";
+import {
+  MAX_MESHY_VIEWS,
+  MAX_POSE_ATTEMPTS,
+  MAX_UPLOADED_POSES,
+  MESHY_VIEW_MAX_PX,
+  MIN_MESHY_VIEWS,
+} from "@/data/pipeline";
 import { REVIEW_LIST_LIMIT, SEARCH_LIMIT } from "@/data/admin";
 import { addonLabels } from "@/core/modules/addons/utils";
 
@@ -88,6 +99,9 @@ const NO_MODEL: ModelFileKeys = {
   mtlKey: null,
   textureKey: null,
 };
+
+// The pose is settled once the model is being made or there's an own model: then nobody works on the pose any more.
+const NO_POSE_WORK = { poseWorkBy: null, poseWorkSince: null, poseWorkNote: null };
 
 function modelKeyList(model: ModelFileKeys) {
   return [model.glbKey, model.objKey, model.mtlKey, model.textureKey];
@@ -263,14 +277,19 @@ export async function overrideStatus(
 
 /**
  * Once the model is approved the pose is settled: the other attempts are made from the customer's photos and have no use
- * any more, so they go (rows and files). The chosen one stays until the retention removes it with the photos.
+ * any more, so they go (rows and files). The chosen one stays until the retention removes it with the photos, and so do
+ * the other views of the same pose when Meshy made the model from several (approved at the same moment as the front).
  */
 async function deleteUnchosenPoses(id: string) {
   const { poseImageKey } = await prisma.preview.findUniqueOrThrow({ where: { id }, select: { poseImageKey: true } });
-  const others = await prisma.poseCandidate.findMany({
-    where: { previewId: id, ...(poseImageKey ? { key: { not: poseImageKey } } : {}) },
-    select: { id: true, key: true },
-  });
+  const front = poseImageKey
+    ? await prisma.poseCandidate.findFirst({ where: { previewId: id, key: poseImageKey }, select: { approvedAt: true } })
+    : null;
+  const views = front?.approvedAt?.getTime();
+  // Filtered here, not in SQL: there NOT (approvedAt = …) skips the rows where approvedAt is null.
+  const others = (
+    await prisma.poseCandidate.findMany({ where: { previewId: id }, select: { id: true, key: true, approvedAt: true } })
+  ).filter((candidate) => candidate.key !== poseImageKey && (views === undefined || candidate.approvedAt?.getTime() !== views));
   if (others.length === 0) return;
   await prisma.poseCandidate.deleteMany({ where: { id: { in: others.map((other) => other.id) } } });
   await deleteReplacedFiles(others.map((other) => other.key));
@@ -492,6 +511,7 @@ export async function confirmOwnModelUpload(
         error: null,
         downloadedAt: null,
         downloadedBy: null,
+        ...NO_POSE_WORK,
         ...(input.printReady && { processedKey: input.key, processedAt: now, processedBy: adminName, processedMeta: safeModelMeta(zipBytes) ?? undefined }),
       },
     });
@@ -545,6 +565,77 @@ export async function approvePoseCandidate(id: string, candidateId: string, admi
     if (count === 0) throw new PreviewConflictError("Status is intussen gewijzigd");
   }
   return startModelGeneration(id, adminName);
+}
+
+/**
+ * Approves 2 to 4 poses as views of the same pose (front, side, back…): Meshy's multi-image-to-3D makes one model from
+ * all of them. The first is the front, so it becomes the current pose; the order of the others doesn't matter to Meshy.
+ */
+export async function approvePoseViews(id: string, candidateIds: string[], adminName: string): Promise<PreviewActionResult> {
+  if (new Set(candidateIds).size !== candidateIds.length) throw new PreviewConflictError("Elke view mag maar één keer meedoen");
+  if (candidateIds.length < MIN_MESHY_VIEWS || candidateIds.length > MAX_MESHY_VIEWS) {
+    throw new PreviewConflictError(`Kies ${MIN_MESHY_VIEWS} tot ${MAX_MESHY_VIEWS} views`);
+  }
+  const [preview, candidates] = await Promise.all([
+    prisma.preview.findUnique({ where: { id }, select: { status: true, poseImageKey: true } }),
+    prisma.poseCandidate.findMany({ where: { id: { in: candidateIds }, previewId: id }, select: { id: true, key: true } }),
+  ]);
+  if (!preview || candidates.length !== candidateIds.length) throw new PreviewNotFoundError(id);
+  assertTransition(preview.status, PreviewStatus.GENERATING_MODEL);
+
+  const keys = candidateIds.map((candidateId) => candidates.find((candidate) => candidate.id === candidateId)!.key);
+  if (preview.poseImageKey !== keys[0]) {
+    const { count } = await prisma.preview.updateMany({ where: { id, status: preview.status }, data: { poseImageKey: keys[0] } });
+    if (count === 0) throw new PreviewConflictError("Status is intussen gewijzigd");
+  }
+  return startModelGeneration(id, adminName, keys);
+}
+
+/** A view for Meshy's multi-image-to-3D: smaller and as WebP, since up to four go as data URIs in one request. */
+async function meshyView(key: string): Promise<MeshyImage> {
+  const image = await sharp(await getObject(key))
+    .resize(MESHY_VIEW_MAX_PX, MESHY_VIEW_MAX_PX, { fit: "inside", withoutEnlargement: true })
+    .webp({ quality: 95 })
+    .toBuffer();
+  return { image, mimeType: "image/webp" };
+}
+
+/** The pose can still change: a new attempt, an upload, or the first one still to come. */
+function poseIsOpen(status: PreviewStatus) {
+  return status === PreviewStatus.UPLOADED || status === PreviewStatus.POSE_READY || canTransition(status, PreviewStatus.POSE_READY);
+}
+
+function toPoseWork(preview: { poseWorkBy: string | null; poseWorkSince: Date | null; poseWorkNote: string | null }): PoseWork | null {
+  if (!preview.poseWorkBy) return null;
+  return { by: preview.poseWorkBy, since: (preview.poseWorkSince ?? new Date()).toISOString(), note: preview.poseWorkNote };
+}
+
+/**
+ * "Ik ben bezig met de pose": tells colleagues an admin is working on this pose (drawing views elsewhere, say), so they
+ * don't start on it too. A notice, not a lock: everything else still works. Someone else's notice is only replaced when
+ * they explicitly take it over. Claiming again yourself only changes the note.
+ */
+export async function claimPoseWork(id: string, adminName: string, input: PoseWorkClaimInput): Promise<PoseWork> {
+  const preview = await prisma.preview.findUnique({ where: { id }, select: { status: true, poseWorkBy: true, poseWorkSince: true } });
+  if (!preview) throw new PreviewNotFoundError(id);
+  if (!poseIsOpen(preview.status)) throw new PreviewConflictError("De pose ligt al vast: hier werkt niemand meer aan");
+  const mine = preview.poseWorkBy === adminName;
+  if (preview.poseWorkBy && !mine && !input.takeOver) {
+    throw new PreviewConflictError(`${preview.poseWorkBy} is al bezig met de pose`);
+  }
+
+  const data = { poseWorkBy: adminName, poseWorkSince: mine && preview.poseWorkSince ? preview.poseWorkSince : new Date(), poseWorkNote: input.note || null };
+  // Only when nobody claimed or released it since we read it: two admins never both think it's theirs.
+  const { count } = await prisma.preview.updateMany({ where: { id, poseWorkBy: preview.poseWorkBy }, data });
+  if (count === 0) throw new PreviewConflictError("Iemand anders heeft de pose intussen opgeëist of vrijgegeven");
+  return toPoseWork(data)!;
+}
+
+/** Done, or not working on it after all: the pose is free again. Anyone may do it, like taking over. */
+export async function releasePoseWork(id: string) {
+  const { count } = await prisma.preview.updateMany({ where: { id }, data: NO_POSE_WORK });
+  if (count === 0) throw new PreviewNotFoundError(id);
+  return { previewId: id };
 }
 
 /** The prompt for the next pose of a new collectible's model. Customers' Palleys follow the settings. */
@@ -629,9 +720,11 @@ export async function generatePose(id: string): Promise<PreviewActionResult> {
 }
 
 // Pose goedkeuren in the backoffice: the pose becomes a 3D model, and for the customer the order is now in production.
+// With views (2 to 4 pose keys, the current pose first) Meshy makes the model from all of them (approvePoseViews).
 export async function startModelGeneration(
   id: string,
   adminName: string,
+  views?: string[],
 ): Promise<PreviewActionResult> {
   const preview = await prisma.preview.findUnique({
     where: { id },
@@ -662,6 +755,12 @@ export async function startModelGeneration(
   if (!poseKey) {
     throw new PreviewConflictError("No pose image to build a model from");
   }
+  const multiView = views !== undefined && views.length > 1;
+  if (multiView && views[0] !== poseKey) {
+    throw new PreviewConflictError("Status is intussen gewijzigd");
+  }
+  const usedKeys = multiView ? views : [poseKey];
+  const taskType: MeshyTaskType = multiView ? "MULTI_IMAGE_TO_3D" : "IMAGE_TO_3D";
 
   const claimed = await prisma.preview.updateMany({
     where: { id, status: preview.status },
@@ -669,6 +768,7 @@ export async function startModelGeneration(
       status: PreviewStatus.GENERATING_MODEL,
       error: null,
       meshyTaskId: null,
+      ...NO_POSE_WORK,
     },
   });
   if (claimed.count === 0) {
@@ -676,14 +776,15 @@ export async function startModelGeneration(
   }
 
   try {
-    const pose = await getObject(poseKey);
-    const taskId = await createImageTo3dTask({
-      image: pose,
-      mimeType: mimeTypeForKey(poseKey),
-    });
+    const taskId = multiView
+      ? await createMultiImageTo3dTask(await Promise.all(usedKeys.map(meshyView)))
+      : await createImageTo3dTask({
+          image: await getObject(poseKey),
+          mimeType: mimeTypeForKey(poseKey),
+        });
     await prisma.preview.update({
       where: { id },
-      data: { meshyTaskId: taskId },
+      data: { meshyTaskId: taskId, meshyTaskType: taskType },
     });
   } catch (err) {
     await prisma.preview.updateMany({
@@ -692,8 +793,12 @@ export async function startModelGeneration(
     });
     throw err;
   }
-  // Which of the attempts was approved, for the record (a pose from before the candidates has no row).
-  await prisma.poseCandidate.updateMany({ where: { previewId: id, key: poseKey }, data: { approvedAt: new Date(), approvedBy: adminName } });
+  // Which of the attempts was approved, for the record (a pose from before the candidates has no row). All views of one
+  // model get the same moment: that's how deleteUnchosenPoses knows which ones belong together.
+  await prisma.poseCandidate.updateMany({
+    where: { previewId: id, key: { in: usedKeys } },
+    data: { approvedAt: new Date(), approvedBy: adminName },
+  });
   // Outside the try: the model is on its way whatever happens with the mail.
   await startProductionForPreview(id, adminName);
   return { previewId: id, status: PreviewStatus.GENERATING_MODEL };
@@ -703,6 +808,7 @@ const SYNC_SELECT = {
   id: true,
   status: true,
   meshyTaskId: true,
+  meshyTaskType: true,
   glbKey: true,
   objKey: true,
   mtlKey: true,
@@ -713,6 +819,7 @@ type SyncablePreview = ModelFileKeys & {
   id: string;
   status: PreviewStatus;
   meshyTaskId: string | null;
+  meshyTaskType: MeshyTaskType;
 };
 
 // Kern van de Meshy-flow: vraagt de taak op bij Meshy en verwerkt het resultaat.
@@ -730,7 +837,7 @@ async function syncModelTask(
   }
 
   // De bron van waarheid is Meshy zelf, niet de webhook-payload.
-  const task = await getImageTo3dTask(taskId);
+  const task = await getMeshyTask(taskId, preview.meshyTaskType);
   if (!isFinishedStatus(task.status)) return unchanged;
 
   const lock = {
@@ -826,9 +933,9 @@ export async function handleMeshyWebhook(input: {
 
 // Vraagt de stand op bij Meshy voor de previewpagina. Mag de pagina nooit
 // laten crashen: lukt het niet, dan tonen we gewoon geen voortgang.
-async function getMeshyProgress(taskId: string): Promise<MeshyProgress | null> {
+async function getMeshyProgress(taskId: string, type: MeshyTaskType): Promise<MeshyProgress | null> {
   try {
-    const task = await getImageTo3dTask(taskId);
+    const task = await getMeshyTask(taskId, type);
     return {
       status: task.status,
       progress: task.progress ?? null,
@@ -883,6 +990,10 @@ export async function getPreviewForAdmin(
       poseAttempts: true,
       animalType: true,
       meshyTaskId: true,
+      meshyTaskType: true,
+      poseWorkBy: true,
+      poseWorkSince: true,
+      poseWorkNote: true,
       forCollectible: true,
       processedKey: true,
       _count: { select: { orderItems: { where: { order: { createdBy: { not: null } } } }, collectibleModels: true } },
@@ -924,7 +1035,7 @@ export async function getPreviewForAdmin(
     signedUrlOrNull(preview.poseImageKey),
     signedUrlOrNull(preview.glbKey),
     isGeneratingModel
-      ? getMeshyProgress(preview.meshyTaskId!)
+      ? getMeshyProgress(preview.meshyTaskId!, preview.meshyTaskType)
       : Promise.resolve(null),
     Promise.all(
       preview.poseCandidates.map(async (candidate) => ({
@@ -991,6 +1102,9 @@ export async function getPreviewForAdmin(
         canTransition(preview.status, PreviewStatus.POSE_READY)) &&
       uploadedPoses < MAX_UPLOADED_POSES,
     uploadedPosesLeft: Math.max(0, MAX_UPLOADED_POSES - uploadedPoses),
+    // A notice left behind on a settled pose (via the emergency status) means nothing any more.
+    poseWork: poseIsOpen(preview.status) ? toPoseWork(preview) : null,
+    canClaimPoseWork: poseIsOpen(preview.status),
     glbUrl,
     objModelUrls: objUrl && textureUrl ? { obj: objUrl, texture: textureUrl } : null,
     canUploadModel:
@@ -1002,6 +1116,7 @@ export async function getPreviewForAdmin(
     hasProcessedFile: preview.processedKey !== null,
     animalType: preview.animalType,
     meshyTaskId: preview.meshyTaskId,
+    meshyMultiView: preview.meshyTaskId !== null && preview.meshyTaskType === "MULTI_IMAGE_TO_3D",
     meshyProgress,
     // A collectible needn't be one of the shop's animals (a lion, a dragon); a customer's Palley needs its species.
     canApprove:
@@ -1052,6 +1167,7 @@ export async function listPreviewsForReview(): Promise<ReviewListItem[]> {
       error: true,
       createdAt: true,
       quantity: true,
+      poseWorkBy: true,
       photos: { orderBy: { createdAt: "asc" }, select: { key: true } },
       ...PRINT_NAME_SELECT,
     },
@@ -1071,6 +1187,7 @@ export async function listPreviewsForReview(): Promise<ReviewListItem[]> {
       forCollectible: preview.forCollectible,
       quantity: preview.quantity,
       addons: addonLabels(preview.orderItems[0]?.addons),
+      poseWorkBy: poseIsOpen(preview.status) ? preview.poseWorkBy : null,
       photoUrls: await Promise.all(
         preview.photos.map((photo) => createDownloadUrl(photo.key)),
       ),

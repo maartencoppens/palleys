@@ -4,7 +4,9 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 /*
  * Pose attempts side by side and choosing one: generated attempts are kept, an admin's own upload joins them without
  * using up an attempt, approving a specific one makes the 3D model from exactly that one, and once the model is approved
- * the others are cleaned up. Also a pose uploaded with a manual order: the preview waits at "pose ready", never more.
+ * the others are cleaned up. Several poses can also go to Meshy as views of the same pose (multi-image-to-3D), the
+ * front first; those views all stay once the model is approved. Also a pose uploaded with a manual order: the preview
+ * waits at "pose ready", never more.
  * Against the local database; R2, Gemini and Meshy are mocked.
  */
 
@@ -26,7 +28,7 @@ vi.mock("@/core/networking/external/gemini-client", () => ({
   },
 }));
 
-const meshy = vi.hoisted(() => ({ images: [] as string[] }));
+const meshy = vi.hoisted(() => ({ images: [] as string[], views: [] as Buffer[][] }));
 vi.mock("@/core/networking/external/meshy-client", () => ({
   MeshyError: class MeshyError extends Error {},
   assertValidWebhookToken: () => undefined,
@@ -34,7 +36,11 @@ vi.mock("@/core/networking/external/meshy-client", () => ({
     meshy.images.push(input.image.toString());
     return `task-${randomUUID()}`;
   },
-  getImageTo3dTask: async () => ({ status: "IN_PROGRESS" }),
+  createMultiImageTo3dTask: async (images: { image: Buffer; mimeType: string }[]) => {
+    meshy.views.push(images.map((view) => view.image));
+    return `task-${randomUUID()}`;
+  },
+  getMeshyTask: async () => ({ status: "IN_PROGRESS" }),
   getModelFileUrls: () => null,
   downloadModel: async () => Buffer.from(""),
   isFinishedStatus: () => false,
@@ -51,8 +57,18 @@ const { prisma } = await import("@/db/client");
 const { createManualOrder } = await import("@/core/modules/orders/admin");
 const { manualOrderSchema } = await import("@/core/modules/orders/types");
 const { recordManualPayment } = await import("@/core/modules/payments/service");
-const { approvePoseCandidate, approvePreview, generatePose, getPreviewForAdmin, uploadPose } = await import("./service");
-const { MAX_POSE_ATTEMPTS, MAX_UPLOADED_POSES } = await import("@/data/pipeline");
+const {
+  approvePoseCandidate,
+  approvePoseViews,
+  approvePreview,
+  claimPoseWork,
+  generatePose,
+  getPreviewForAdmin,
+  listPreviewsForReview,
+  releasePoseWork,
+  uploadPose,
+} = await import("./service");
+const { MAX_MESHY_VIEWS, MAX_POSE_ATTEMPTS, MAX_UPLOADED_POSES } = await import("@/data/pipeline");
 
 const ADMIN = "Test Admin";
 const createdOrders = new Set<string>();
@@ -89,6 +105,7 @@ const loadPreview = (id: string) =>
 
 beforeEach(() => {
   meshy.images.length = 0;
+  meshy.views.length = 0;
 });
 
 afterAll(async () => {
@@ -199,5 +216,119 @@ describe("comparing pose attempts", () => {
     expect((await loadPreview(previewId)).poseAttempts).toBe(0);
     await generatePose(previewId); // attempts are still all there
     expect((await loadPreview(previewId)).poseCandidates).toHaveLength(MAX_UPLOADED_POSES + 1);
+  });
+});
+
+describe("a model from several views of the same pose", () => {
+  /** A paid preview with an uploaded pose per color, oldest first. */
+  async function previewWithViews(colors: string[]) {
+    const previewId = await paidPreview();
+    for (const color of colors) await uploadPose(previewId, await image(color), ADMIN);
+    return { previewId, candidates: (await loadPreview(previewId)).poseCandidates };
+  }
+
+  it("sends the views to Meshy front first, and keeps exactly those once the model is approved", async () => {
+    const { previewId, candidates } = await previewWithViews(["#ff0000", "#00ff00", "#0000ff"]);
+    const [red, green, blue] = candidates;
+
+    // Green is the front, then red; blue was a failed attempt.
+    await approvePoseViews(previewId, [green.id, red.id], ADMIN);
+    let preview = await loadPreview(previewId);
+    expect(preview.status).toBe("GENERATING_MODEL");
+    expect(preview.meshyTaskType).toBe("MULTI_IMAGE_TO_3D");
+    expect(preview.poseImageKey).toBe(green.key);
+    expect(meshy.images).toHaveLength(0);
+    expect(meshy.views).toHaveLength(1);
+    const colors = await Promise.all(
+      meshy.views[0].map(async (view) => {
+        const { dominant } = await sharp(view).stats();
+        return [dominant.r > 128, dominant.g > 128, dominant.b > 128];
+      }),
+    );
+    expect(colors).toEqual([
+      [false, true, false],
+      [true, false, false],
+    ]);
+    expect(await sharp(meshy.views[0][0]).metadata()).toMatchObject({ format: "webp" });
+    const approved = preview.poseCandidates.filter((candidate) => candidate.approvedAt);
+    expect(approved.map((candidate) => candidate.id).sort()).toEqual([green.id, red.id].sort());
+    expect(approved[0].approvedAt).toEqual(approved[1].approvedAt);
+    expect(await getPreviewForAdmin(previewId)).toMatchObject({ meshyMultiView: true });
+
+    await prisma.preview.update({ where: { id: previewId }, data: { status: "MODEL_READY", animalType: "HOND" } });
+    await approvePreview(previewId);
+    preview = await loadPreview(previewId);
+    expect(preview.poseCandidates.map((candidate) => candidate.id).sort()).toEqual([green.id, red.id].sort());
+    expect(storage.objects.has(green.key)).toBe(true);
+    expect(storage.objects.has(red.key)).toBe(true);
+    expect(storage.objects.has(blue.key)).toBe(false);
+  });
+
+  it("only keeps the views of the last model, not those of an earlier attempt", async () => {
+    const { previewId, candidates } = await previewWithViews(["#ff0000", "#00ff00", "#0000ff"]);
+    const [red, green, blue] = candidates;
+    await approvePoseViews(previewId, [red.id, green.id], ADMIN);
+    await prisma.preview.update({ where: { id: previewId }, data: { status: "MODEL_READY", animalType: "HOND" } });
+
+    // Not happy with it: one pose this time.
+    await approvePoseCandidate(previewId, blue.id, ADMIN);
+    expect((await loadPreview(previewId)).meshyTaskType).toBe("IMAGE_TO_3D");
+    await prisma.preview.update({ where: { id: previewId }, data: { status: "MODEL_READY" } });
+    await approvePreview(previewId);
+    expect((await loadPreview(previewId)).poseCandidates.map((candidate) => candidate.id)).toEqual([blue.id]);
+  });
+
+  it("refuses too few or too many views, the same view twice and a pose of another preview", async () => {
+    const { previewId, candidates } = await previewWithViews(["#111111", "#222222", "#333333", "#444444", "#555555"]);
+    const ids = candidates.map((candidate) => candidate.id);
+    await expect(approvePoseViews(previewId, ids.slice(0, 1), ADMIN)).rejects.toThrow("views");
+    await expect(approvePoseViews(previewId, ids.slice(0, MAX_MESHY_VIEWS + 1), ADMIN)).rejects.toThrow("views");
+    await expect(approvePoseViews(previewId, [ids[0], ids[0]], ADMIN)).rejects.toThrow("één keer");
+
+    const other = await previewWithViews(["#666666"]);
+    await expect(approvePoseViews(previewId, [ids[0], other.candidates[0].id], ADMIN)).rejects.toThrow();
+    expect((await loadPreview(previewId)).status).toBe("POSE_READY");
+    expect(meshy.views).toHaveLength(0);
+  });
+});
+
+describe("saying you're working on a pose", () => {
+  const COLLEAGUE = "Andere Admin";
+
+  it("shows who's on it, refuses a colleague unless they take over, and can be released", async () => {
+    const previewId = await paidPreview();
+    await generatePose(previewId);
+
+    const claimed = await claimPoseWork(previewId, ADMIN, { note: "zijaanzicht tekenen", takeOver: false });
+    expect(claimed).toMatchObject({ by: ADMIN, note: "zijaanzicht tekenen" });
+    expect((await getPreviewForAdmin(previewId))?.poseWork).toMatchObject({ by: ADMIN, note: "zijaanzicht tekenen" });
+    expect((await listPreviewsForReview()).find((preview) => preview.id === previewId)?.poseWorkBy).toBe(ADMIN);
+
+    // Claiming again yourself only changes the note, not since when.
+    const again = await claimPoseWork(previewId, ADMIN, { note: null, takeOver: false });
+    expect(again).toMatchObject({ by: ADMIN, note: null, since: claimed.since });
+
+    await expect(claimPoseWork(previewId, COLLEAGUE, { takeOver: false })).rejects.toThrow(`${ADMIN} is al bezig`);
+    expect(await claimPoseWork(previewId, COLLEAGUE, { takeOver: true })).toMatchObject({ by: COLLEAGUE, note: null });
+
+    await releasePoseWork(previewId);
+    expect((await getPreviewForAdmin(previewId))?.poseWork).toBeNull();
+  });
+
+  it("is a notice, not a lock, and goes away once the model is being made", async () => {
+    const previewId = await paidPreview();
+    await generatePose(previewId);
+    await claimPoseWork(previewId, COLLEAGUE, { takeOver: false });
+
+    // Others can still work on the pose: they're only asked about it in the backoffice.
+    await uploadPose(previewId, await image("#abcdef"), ADMIN);
+    expect((await loadPreview(previewId)).poseWorkBy).toBe(COLLEAGUE);
+
+    const [first] = (await loadPreview(previewId)).poseCandidates;
+    await approvePoseCandidate(previewId, first.id, ADMIN);
+    const preview = await loadPreview(previewId);
+    expect(preview).toMatchObject({ status: "GENERATING_MODEL", poseWorkBy: null, poseWorkSince: null, poseWorkNote: null });
+    expect(await getPreviewForAdmin(previewId)).toMatchObject({ poseWork: null, canClaimPoseWork: false });
+    await expect(claimPoseWork(previewId, ADMIN, { takeOver: false })).rejects.toThrow("ligt al vast");
   });
 });

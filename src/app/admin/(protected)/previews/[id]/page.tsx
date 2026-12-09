@@ -32,7 +32,7 @@ const paramsSchema = z.object({ id: z.uuid() });
 export default async function AdminPreviewDetailPage({
   params,
 }: PageProps<"/admin/previews/[id]">) {
-  await requireAdminPage();
+  const session = await requireAdminPage();
 
   const parsed = paramsSchema.safeParse(await params);
   if (!parsed.success) notFound();
@@ -43,6 +43,8 @@ export default async function AdminPreviewDetailPage({
     listOpenBatchRefs(),
   ]);
   if (!preview) notFound();
+  // A colleague working on the pose: the buttons that change it ask first. Your own notice asks nothing.
+  const poseBusyBy = preview.poseWork && preview.poseWork.by !== session.user.name ? preview.poseWork.by : null;
   // A preview from before an animal was removed keeps its code: show it as a choice so it stays visible.
   const animals =
     preview.animalType && !catalog.animals.some((animal) => animal.code === preview.animalType)
@@ -183,6 +185,7 @@ export default async function AdminPreviewDetailPage({
                 <dt className="font-label font-semibold text-text-muted">Meshy-taak</dt>
                 <dd className="break-all font-mono text-xs">
                   {preview.meshyTaskId ?? "—"}
+                  {preview.meshyMultiView && <span className="ml-1 font-sans text-text-muted">(uit meerdere views)</span>}
                 </dd>
               </div>
             </dl>
@@ -208,6 +211,7 @@ export default async function AdminPreviewDetailPage({
                 previewId={preview.id}
                 hasPose={Boolean(preview.poseImageUrl)}
                 attemptsLeft={preview.poseAttemptsLeft}
+                busyBy={poseBusyBy}
               />
             </section>
           )}
@@ -237,6 +241,7 @@ export default async function AdminPreviewDetailPage({
                   <GenerateModelButton
                     previewId={preview.id}
                     hasModel={Boolean(preview.glbUrl)}
+                    busyBy={poseBusyBy}
                   />
                 </>
               )}
@@ -301,6 +306,9 @@ export default async function AdminPreviewDetailPage({
             canApprove={preview.canApprovePose}
             canUpload={preview.canUploadPose}
             uploadsLeft={preview.uploadedPosesLeft}
+            poseWork={preview.poseWork}
+            canClaimPoseWork={preview.canClaimPoseWork}
+            currentAdmin={session.user.name}
           />
         </div>
       </div>

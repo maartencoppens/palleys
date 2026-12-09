@@ -34,6 +34,13 @@ model Preview {
   mtlKey          String? //   OBJ + MTL + PNG-textuur, altijd samen
   textureKey      String?
   meshyTaskId     String?               @unique
+  // Welk Meshy-endpoint de taak maakte (en waar we ze ophalen): één pose, of 2 tot 4 views van dezelfde pose.
+  meshyTaskType   MeshyTaskType         @default(IMAGE_TO_3D)
+  // Een admin werkt aan de pose (bv. views tekenen in Photoshop): zo begint een collega er niet ook aan. Alleen een melding,
+  // geen slot; verdwijnt als het model start of er een eigen 3D-model komt.
+  poseWorkBy      String?
+  poseWorkSince   DateTime?
+  poseWorkNote    String?
   email           String?
   poseAttempts    Int                   @default(0)
   error           String?
@@ -157,6 +164,11 @@ model PreviewPhoto {
   createdAt  DateTime @default(now())
 
   @@index([previewId])
+}
+
+enum MeshyTaskType {
+  IMAGE_TO_3D // één pose-afbeelding
+  MULTI_IMAGE_TO_3D // 2 tot 4 views van dezelfde pose, de eerste is de voorkant
 }
 
 enum PoseSource {

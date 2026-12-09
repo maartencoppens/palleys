@@ -3,7 +3,12 @@
 export const MAX_POSE_ATTEMPTS = 3;
 // Poses die een admin zelf uploadt (gemaakt in een andere tool): kosten geen credits, dus los van MAX_POSE_ATTEMPTS.
 // Wel een grens, want elke upload blijft in R2 staan tot de pose vastligt.
-export const MAX_UPLOADED_POSES = 5;
+export const MAX_UPLOADED_POSES = 8;
+// Meshy multi-image-to-3D: 2 tot 4 views van dezelfde pose (voorkant eerst) in één model. Meer dan 4 weigert Meshy.
+export const MIN_MESHY_VIEWS = 2;
+export const MAX_MESHY_VIEWS = 4;
+// Views worden verkleind (en als WebP gestuurd) voor ze naar Meshy gaan: ze gaan als data-URI in één JSON-request.
+export const MESHY_VIEW_MAX_PX = 2048;
 
 // Nano Banana Pro (Gemini). Hogere imageSize = duurder per pose.
 export const POSE_IMAGE_CONFIG = {

@@ -1,7 +1,7 @@
 import { api } from "@/core/networking/api";
 import axios from "axios";
 import type { PreviewStatus } from "@/db/client";
-import type { PreviewActionResult, PrintDownload } from "./types";
+import type { PoseWork, PreviewActionResult, PrintDownload } from "./types";
 import { ALLOWED_IMAGE_TYPES, PRINT_FILE_CONTENT_TYPE, type ImageMimeType } from "@/data/uploads";
 
 export async function postApprovePreview(previewId: string) {
@@ -166,5 +166,21 @@ export async function uploadPose(previewId: string, file: File) {
 
 export async function postApprovePoseCandidate(previewId: string, candidateId: string) {
   const { data } = await api.post<PreviewActionResult>(`/admin/previews/${previewId}/pose-candidates/${candidateId}/approve`);
+  return data;
+}
+
+/** "Ik ben bezig met de pose", optionally taking it over from a colleague. */
+export async function postPoseWork(previewId: string, input: { note?: string | null; takeOver?: boolean }) {
+  const { data } = await api.post<PoseWork>(`/admin/previews/${previewId}/pose-work`, input);
+  return data;
+}
+
+export async function deletePoseWork(previewId: string) {
+  await api.delete(`/admin/previews/${previewId}/pose-work`);
+}
+
+/** 2 to 4 poses as views of the same pose, front first: Meshy makes one 3D model from all of them. */
+export async function postApprovePoseViews(previewId: string, candidateIds: string[]) {
+  const { data } = await api.post<PreviewActionResult>(`/admin/previews/${previewId}/pose-candidates/views`, { candidateIds });
   return data;
 }

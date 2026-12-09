@@ -90,6 +90,22 @@ export type MeshyProgress = {
   precedingTasks: number | null;
 };
 
+/** An admin is working on the pose (a notice for colleagues, not a lock). */
+export type PoseWork = {
+  by: string;
+  since: string; // ISO
+  note: string | null;
+};
+
+export const MAX_POSE_WORK_NOTE_LENGTH = 200;
+
+export const poseWorkClaimSchema = z.object({
+  note: z.string().trim().max(MAX_POSE_WORK_NOTE_LENGTH).nullish(),
+  /** Take the pose over from the colleague who's working on it. */
+  takeOver: z.boolean().default(false),
+});
+export type PoseWorkClaimInput = z.infer<typeof poseWorkClaimSchema>;
+
 export type AdminPreviewDetail = {
   id: string;
   status: PreviewStatus;
@@ -113,6 +129,10 @@ export type AdminPreviewDetail = {
   poseCandidates: AdminPoseCandidate[];
   canApprovePose: boolean;
   canUploadPose: boolean;
+  /** Who's working on the pose right now, if anyone. */
+  poseWork: PoseWork | null;
+  /** The pose isn't settled yet, so someone can say they're working on it. */
+  canClaimPoseWork: boolean;
   uploadedPosesLeft: number;
   glbUrl: string | null;
   /** The OBJ and its texture, for the viewer when there's no GLB (an own model can come without one). */
@@ -125,6 +145,8 @@ export type AdminPreviewDetail = {
   /** The print-ready zip from Blender (or an own print-ready model) is there: what a batch sends to JLC. */
   hasProcessedFile: boolean;
   meshyTaskId: string | null;
+  /** The Meshy task was made from several views of the pose (multi-image-to-3D) instead of one. */
+  meshyMultiView: boolean;
   meshyProgress: MeshyProgress | null; // alleen terwijl het model gemaakt wordt
   canApprove: boolean;
   canGeneratePose: boolean;
@@ -150,6 +172,8 @@ export type AdminPreviewListItem = {
 };
 
 export type ReviewListItem = AdminPreviewListItem & {
+  /** The admin working on the pose, if anyone. */
+  poseWorkBy: string | null;
   photoUrls: string[];
   orderNumber: string | null;
   printName: string;
